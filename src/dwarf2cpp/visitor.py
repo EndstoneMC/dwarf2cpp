@@ -1331,6 +1331,7 @@ class Visitor:
 
         padding = unnamed_bitfields(die, self.context.cu_addr_size)
         template_params = []
+        linkage_names = set()
         for child in die.children:
             if child.tag in {
                 "DW_TAG_typedef",
@@ -1352,6 +1353,11 @@ class Visitor:
                 if len(lines) > 4:
                     # too many items on a single line (template instantiations?)
                     continue
+
+                if child.tag == "DW_TAG_subprogram" and (linkage_name := child.find("DW_AT_linkage_name")):
+                    if linkage_name.as_string() in linkage_names:
+                        continue
+                    linkage_names.add(linkage_name.as_string())
 
                 self.visit(child)
                 if self._get(child) is None:
