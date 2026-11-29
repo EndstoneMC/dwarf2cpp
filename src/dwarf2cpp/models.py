@@ -169,21 +169,7 @@ class Struct(Object):
             return False
 
         for lineno, objects in other.members.items():
-            members = self.members[lineno]
-            members.extend(objects)
-
-            result = []
-            for item in members:
-                if not result:
-                    # First item, just add it
-                    result.append(item)
-                elif item not in result:
-                    last = result[-1]
-                    if not last.merge(item):
-                        # merge() returned False, so append new item
-                        result.append(item)
-
-            self.members[lineno] = result
+            self.members[lineno] = merge_objects(self.members[lineno] + objects)
 
         self.alignment = self.alignment or other.alignment
         self.is_packed = self.is_packed or other.is_packed
@@ -317,6 +303,29 @@ class Template(Object):
             p1.type = p1.type or p2.type
 
         return True
+
+
+def merge_key(obj: Object) -> tuple:
+    """What two objects share when they can be equal or merge: their kind and name, and a template's declaration's."""
+    if isinstance(obj, Template):
+        declaration = obj.declaration
+        return obj.kind, obj.name, declaration and declaration.kind, declaration and declaration.name
+    return obj.kind, obj.name
+
+
+def merge_objects(objects: list[Object]) -> list[Object]:
+    """objects in order, leaving out each one that equals or merges into an earlier one with its key."""
+    result = []
+    keyed = defaultdict(list)
+    for item in objects:
+        same = keyed[merge_key(item)]
+        if any(existing is item or existing == item for existing in same):
+            continue
+        if any(existing.merge(item) for existing in same):
+            continue
+        result.append(item)
+        same.append(item)
+    return result
 
 
 def apply_pattern(function: Function, pattern: FunctionPattern) -> None:

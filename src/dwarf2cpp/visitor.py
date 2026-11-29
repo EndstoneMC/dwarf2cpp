@@ -41,6 +41,7 @@ from .models import (
     TypeDef,
     Union,
     apply_pattern,
+    merge_objects,
 )
 from .post_process import (
     ALIAS_TAGS,
@@ -646,19 +647,7 @@ class Visitor:
         for path, file in self._files.items():
             rel_path = posixpath.relpath(path, self._base_dir)
             for line, objects in file.items():
-                result = []
-
-                for item in objects:
-                    if not result:
-                        # First item, just add it
-                        result.append(item)
-                    elif item not in result:
-                        last = result[-1]
-                        if not last.merge(item):
-                            # merge() returned False, so append new item
-                            result.append(item)
-
-                file[line] = result
+                file[line] = merge_objects(objects)
 
             yield rel_path, file
 
@@ -1301,13 +1290,7 @@ class Visitor:
             self.visit(child)
 
     def _add(self, filepath: str, lineno: int, obj: Object) -> None:
-        lines = self._files[filepath][lineno]
-        if any(existing is obj for existing in lines):
-            return
-
-        if len(lines) >= 8 and any(existing.merge(obj) for existing in lines):
-            return
-        lines.append(obj)
+        self._files[filepath][lineno].append(obj)
 
     def _note_type(self, scope: str, die: DWARFDie) -> None:
         if die.tag not in TYPE_TAGS or not die.short_name:
