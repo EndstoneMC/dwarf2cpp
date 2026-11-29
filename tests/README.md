@@ -5,7 +5,7 @@ Each directory in `cases/` holds one focused C++ case and what dwarf2cpp makes o
 | File | What it is |
 | --- | --- |
 | `case.cpp` | the source, with no `#include` |
-| `flags.txt` | optional: extra clang flags for both configurations, such as `-gsimple-template-names` |
+| `flags.txt` | optional: extra clang flags for both configurations, such as `-gsimple-template-names` or `-fdebug-types-section` |
 | `linux-dwarf5.o` | compiled for `x86_64-linux-gnu` with `-gdwarf-5` |
 | `android-dwarf4.o` | compiled for `aarch64-linux-android` with `-gdwarf-4` |
 | `linux-dwarf5.h`, `android-dwarf4.h` | the expected dwarf2cpp output for that object |

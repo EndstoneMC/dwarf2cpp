@@ -6,7 +6,9 @@ Compiles each case's case.cpp once per configuration with clang++ from $CLANG, o
 arguments every case is rebuilt. Each compile runs inside the case directory on a relative source path,
 and -fdebug-compilation-dir=/src makes the DWARF read /src/case.cpp on every machine. A case with more
 .cpp files beside case.cpp compiles all of them and links them with ld.lld -r into one object holding
-one compile unit per source. A case with a flags.txt passes the clang flags it lists to every compile.
+one compile unit per source; --force-group-allocation resolves COMDAT groups as a final link does, so
+the type units of -fdebug-types-section share one .debug_info section. A case with a flags.txt passes the
+clang flags it lists to every compile.
 """
 
 import os
@@ -18,7 +20,12 @@ from pathlib import Path
 CASES_DIR = Path(__file__).resolve().parent.parent / "tests" / "cases"
 
 COMMON_FLAGS = ["-std=c++20", "-g", "-O2", "-c", "-fdebug-compilation-dir=/src"]
-LINK_FLAGS = [flag for flag in COMMON_FLAGS if flag != "-c"] + ["-r", "-nostdlib", "-fuse-ld=lld"]
+LINK_FLAGS = [flag for flag in COMMON_FLAGS if flag != "-c"] + [
+    "-r",
+    "-Wl,--force-group-allocation",
+    "-nostdlib",
+    "-fuse-ld=lld",
+]
 
 CONFIGS = {
     "linux-dwarf5": ["--target=x86_64-linux-gnu", "-gdwarf-5"],
