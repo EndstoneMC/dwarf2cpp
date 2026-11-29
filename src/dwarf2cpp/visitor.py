@@ -1471,9 +1471,30 @@ class Visitor:
             )
             return
 
-        variable = Attribute(name=die.short_name)
-        ty = die.find("DW_AT_type")
-        ty = ty.as_referenced_die().resolve_type_unit_reference()
+        attributes = self._attributes(
+            die,
+            {
+                "DW_AT_decl_file",
+                "DW_AT_decl_line",
+                "DW_AT_name",
+                "DW_AT_linkage_name",
+                "DW_AT_external",
+                "DW_AT_location",
+                "DW_AT_declaration",
+                "DW_AT_byte_size",
+                "DW_AT_data_bit_offset",
+                "DW_AT_bit_offset",
+                "DW_AT_specification",
+                "DW_AT_type",
+                "DW_AT_const_value",
+                "DW_AT_alignment",
+                "DW_AT_accessibility",
+                "DW_AT_data_member_location",
+                "DW_AT_bit_size",
+            },
+        )
+        variable = Attribute(name=die.short_name, access=attributes.accessibility, bit_size=attributes.bit_size)
+        ty = attributes.type.resolve_type_unit_reference()
         if ty.tag == "DW_TAG_const_type" and not is_non_static_member(die):
             inner = ty.find("DW_AT_type")
             inner = inner.as_referenced_die().resolve_type_unit_reference() if inner else None
@@ -1487,47 +1508,20 @@ class Visitor:
         else:
             variable.type = self._resolve_type(ty, split=True)
 
-        for attribute in die.attributes:
-            if attribute.name in {
-                "DW_AT_decl_file",
-                "DW_AT_decl_line",
-                "DW_AT_name",
-                "DW_AT_linkage_name",
-                "DW_AT_external",
-                "DW_AT_location",
-                "DW_AT_declaration",
-                "DW_AT_byte_size",
-                "DW_AT_data_bit_offset",
-                "DW_AT_bit_offset",
-                "DW_AT_specification",
-                "DW_AT_type",
-            }:
-                continue
+        if attributes.const_value is not None:
+            variable.default_value = self._constant(attributes.const_value, ty)
 
-            match attribute.name:
-                case "DW_AT_const_value":
-                    variable.default_value = self._constant(attribute.value, ty)
-
-                case "DW_AT_alignment":
-                    alignment = attribute.value.as_unsigned_constant()
-                    natural = self._alignment(ty)
-                    if natural is None or alignment >= natural:
-                        variable.alignment = alignment
-                    elif is_non_static_member(die) and (typedef := self._alignment_typedef(ty)) is not None:
-                        self.visit(typedef)
-                        if (definition := self._get(typedef)) is not None:
-                            definition.alignment = alignment
-                        variable.alignment = alignment
-                    else:
-                        variable.aligned = alignment
-                case "DW_AT_accessibility":
-                    variable.access = AccessAttribute(attribute.value.as_unsigned_constant())
-                case "DW_AT_data_member_location":
-                    pass
-                case "DW_AT_bit_size":
-                    variable.bit_size = attribute.value.as_unsigned_constant()
-                case _:
-                    self._unhandled_attribute(die, attribute.name)
+        if (alignment := attributes.alignment) is not None:
+            natural = self._alignment(ty)
+            if natural is None or alignment >= natural:
+                variable.alignment = alignment
+            elif is_non_static_member(die) and (typedef := self._alignment_typedef(ty)) is not None:
+                self.visit(typedef)
+                if (definition := self._get(typedef)) is not None:
+                    definition.alignment = alignment
+                variable.alignment = alignment
+            else:
+                variable.aligned = alignment
 
         template_params: list[DWARFDie] = []
         for child in die.children:

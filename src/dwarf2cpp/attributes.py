@@ -27,12 +27,18 @@ def referenced() -> Any:
     return _attribute(None, lambda value: value.as_referenced_die())
 
 
+def form() -> Any:
+    return _attribute(None, lambda value: value)
+
+
 @dataclass
 class Attributes:
     accessibility: AccessAttribute | None = unsigned(AccessAttribute)
     alignment: int | None = unsigned()
     artificial: bool = flag()
+    bit_size: int | None = unsigned()
     calling_convention: int | None = unsigned()
+    const_value: DWARFFormValue | None = form()
     declaration: bool = flag(inherited=False)
     deleted: bool = flag()
     enum_class: bool = flag()
