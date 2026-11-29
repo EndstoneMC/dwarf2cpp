@@ -51,6 +51,17 @@ def double_to_str(value: float) -> str:
     return s
 
 
+def implicit_enum_base(enum: Enum) -> str | None:
+    if enum.is_class:
+        return "int"
+
+    values = [value for _, value in enum.values] or [0]
+    if min(values) >= 0:
+        return "unsigned int" if max(values) < 2**32 else None
+
+    return "int" if min(values) >= -(2**31) and max(values) < 2**31 else None
+
+
 class Visitor:
     """
     Visitor iterators on compile units to extract data from them.
@@ -353,6 +364,9 @@ class Visitor:
                     )
                 case _:
                     raise ValueError(f"Unhandled child tag {child.tag}")
+
+        if enum.base == implicit_enum_base(enum):
+            enum.base = None
 
         self._set(die, enum)
 

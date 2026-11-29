@@ -2,7 +2,7 @@ struct Outer {
     struct Inner {
         int value;
     };
-    enum Color : unsigned int {
+    enum Color {
         Red = 0,
         Green = 1,
     };
