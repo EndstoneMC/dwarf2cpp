@@ -10,6 +10,10 @@ struct Box;
 template<>
 struct Box<int> {
     int value;
+}; 
+template<>
+struct Box<float> {
+    float value;
 };
 template<template<typename...> class... Ts>
 struct Pack; 
@@ -26,5 +30,13 @@ int use();
 template<typename T>
 Box boxed; 
 template<>
-Box<int> boxed;
+Box<int> boxed; 
+template<>
+Box<float> boxed;
+template<typename T>
+Box boxed_ptr; 
+template<>
+Box<int> * boxed_ptr;
 Box<int> * use_boxed();
+Box<float> * use_boxed_float();
+Box<int> * use_boxed_ptr();

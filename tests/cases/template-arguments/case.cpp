@@ -28,7 +28,20 @@ int use()
 template <typename T>
 Box<T> boxed{};
 
+template <typename T>
+Box<T>* boxed_ptr = nullptr;
+
 Box<int>* use_boxed()
 {
     return &boxed<int>;
+}
+
+Box<float>* use_boxed_float()
+{
+    return &boxed<float>;
+}
+
+Box<int>* use_boxed_ptr()
+{
+    return boxed_ptr<int>;
 }

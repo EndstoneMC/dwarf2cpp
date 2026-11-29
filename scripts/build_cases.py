@@ -6,7 +6,7 @@ Compiles each case's case.cpp once per configuration with clang++ from $CLANG, o
 arguments every case is rebuilt. Each compile runs inside the case directory on a relative source path,
 and -fdebug-compilation-dir=/src makes the DWARF read /src/case.cpp on every machine. A case with more
 .cpp files beside case.cpp compiles all of them and links them with ld.lld -r into one object holding
-one compile unit per source.
+one compile unit per source. A case with a flags.txt passes the clang flags it lists to every compile.
 """
 
 import os
@@ -36,8 +36,9 @@ def find_clang() -> str:
 def build(clang: str, case_dir: Path) -> None:
     sources = ["case.cpp", *sorted(p.name for p in case_dir.glob("*.cpp") if p.name != "case.cpp")]
     build_flags = COMMON_FLAGS if len(sources) == 1 else LINK_FLAGS
+    extra_flags = (case_dir / "flags.txt").read_text().split() if (case_dir / "flags.txt").is_file() else []
     for config, flags in CONFIGS.items():
-        command = [clang, *flags, *build_flags, *sources, "-o", f"{config}.o"]
+        command = [clang, *flags, *build_flags, *extra_flags, *sources, "-o", f"{config}.o"]
         print(f"{case_dir.name}: {config}.o")
         subprocess.run(command, cwd=case_dir, check=True)
 
