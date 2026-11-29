@@ -209,8 +209,7 @@ def unnamed_bitfields(record: DWARFDie, pointer_size: int) -> dict[int, tuple[DW
     return padding
 
 
-def is_empty(die: DWARFDie, pointer_size: int) -> bool:
-    record = base_type(die).resolve_type_unit_reference()
+def is_empty(record: DWARFDie, empty_type: Callable[[DWARFDie], bool], pointer_size: int) -> bool:
     if record.tag not in {"DW_TAG_class_type", "DW_TAG_structure_type"} or record.find("DW_AT_byte_size") is None:
         return False
 
@@ -219,18 +218,17 @@ def is_empty(die: DWARFDie, pointer_size: int) -> bool:
         if child.tag == "DW_TAG_member" and (
             child.find("DW_AT_data_member_location") is not None or child.find("DW_AT_data_bit_offset") is not None
         ):
-            if not is_empty(child.find("DW_AT_type").as_referenced_die(), pointer_size):
+            if not empty_type(child.find("DW_AT_type").as_referenced_die()):
                 return False
             members.add(child.offset)
         if child.tag == "DW_TAG_inheritance" and (
-            child.find("DW_AT_virtuality") is not None
-            or not is_empty(child.find("DW_AT_type").as_referenced_die(), pointer_size)
+            child.find("DW_AT_virtuality") is not None or not empty_type(child.find("DW_AT_type").as_referenced_die())
         ):
             return False
-    return members <= no_unique_address(record, pointer_size)
+    return members <= no_unique_address(record, empty_type, pointer_size)
 
 
-def no_unique_address(record: DWARFDie, pointer_size: int) -> set[int]:
+def no_unique_address(record: DWARFDie, empty_type: Callable[[DWARFDie], bool], pointer_size: int) -> set[int]:
     overlapping = set()
     if record.tag == "DW_TAG_union_type":
         return overlapping
@@ -248,7 +246,7 @@ def no_unique_address(record: DWARFDie, pointer_size: int) -> set[int]:
         else:
             continue
 
-        empty = is_empty(ty, pointer_size)
+        empty = empty_type(ty)
         for member, end, member_empty in placed:
             if start >= end:
                 continue
@@ -587,6 +585,7 @@ class Visitor:
         self._templates: dict[str | int, dict[int, list[Template]]] = defaultdict(lambda: defaultdict(list))
         self._types = {}
         self._layouts = {}
+        self._empty = {}
         self._defined: set[str] = set()
         self._declared_classes: dict[str, list[DWARFDie]] = defaultdict(list)
         self._uses: dict[tuple[str, str], tuple[int, DWARFDie]] = {}
@@ -1511,7 +1510,7 @@ class Visitor:
         self._set(die, struct)
 
         padding = unnamed_bitfields(die, self.context.cu_addr_size)
-        overlapping = no_unique_address(die, self.context.cu_addr_size)
+        overlapping = no_unique_address(die, self._is_empty, self.context.cu_addr_size)
         template_params = []
         linkage_names = set()
         for child in die.children:
@@ -1665,6 +1664,13 @@ class Visitor:
         if key not in self._layouts:
             self._layouts[key] = record_layout(die, self._alignment, self.context.cu_addr_size)
         return self._layouts[key]
+
+    def _is_empty(self, die: DWARFDie) -> bool:
+        die = base_type(die).resolve_type_unit_reference()
+        key = (die.unit.is_type_unit, die.offset)
+        if key not in self._empty:
+            self._empty[key] = is_empty(die, self._is_empty, self.context.cu_addr_size)
+        return self._empty[key]
 
     def _constant(self, value: DWARFFormValue, ty: DWARFDie) -> int | str:
         base = base_type(ty)
