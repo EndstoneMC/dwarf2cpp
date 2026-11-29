@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Named the parameters of declarations from their own definition, including constructors, destructors and variadic functions, and stopped taking names from an unrelated function in another unit's unnamed namespace
 - Printed template value parameters as declarators with the values Clang spells, such as `void (*F)()` and `bool B = true`, and template template parameters as `template<typename...> class`
 - Kept the template arguments of variable template specializations, and of class specializations built with `-gsimple-template-names`
+- Printed function template specializations as `template<>` specializations of a primary declaration
 
 ## [0.1.0] - 2026-05-16
 

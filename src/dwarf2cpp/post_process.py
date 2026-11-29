@@ -14,6 +14,10 @@ PARAMETER_TAGS = {
 QUALIFIED_TAGS = CLASS_TAGS | {"DW_TAG_enumeration_type", "DW_TAG_typedef", "DW_TAG_namespace"}
 SCOPE_TAGS = CLASS_TAGS | {"DW_TAG_namespace"}
 
+OPERATORS_WITH_ANGLES = [
+    f"operator{symbol}" for symbol in ["<=>", "<<=", ">>=", "->*", "<<", ">>", "<=", ">=", "->", "<", ">"]
+]
+
 CHAR_LITERAL = r"'(?:\\.[^'\n]*|[^'\\\n])'"
 BRACKETS = re.compile(rf"{CHAR_LITERAL}|[<>()\[\]{{}},]")
 ANGLES = re.compile(rf"{CHAR_LITERAL}|[<>;{{}}\n]")
@@ -77,6 +81,23 @@ def expand_packs(parameters: list[DWARFDie]) -> list[DWARFDie]:
         else:
             result.append(parameter)
     return result
+
+
+def template_name(name: str) -> str:
+    """name without the template argument list that ends it, as in `operator<` for `operator<<int>`."""
+    for operator in OPERATORS_WITH_ANGLES:
+        if name.startswith(operator) and (split := split_template_name(name[len(operator) :])) and not split[0]:
+            return operator
+    split = split_template_name(name)
+    return split[0] if split else name
+
+
+def specialization_name(name: str) -> str:
+    """name with a space between an operator and its template arguments, as in `operator< <int>`."""
+    head = template_name(name)
+    if head in OPERATORS_WITH_ANGLES and head.endswith("<") and head != name:
+        return f"{head} {name[len(head) :]}"
+    return name
 
 
 def unqualified_name(die: DWARFDie) -> str:

@@ -13,6 +13,8 @@ struct S {
     int varInline(int n, ...);
 };
 template<typename... A>
+int pack(A... args); 
+template<>
 int pack<int, double, char>(int args, double args, char args);
 struct B1 {
     virtual int f(int a);

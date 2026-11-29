@@ -257,6 +257,7 @@ class TemplateParameter:
                     TemplateParameterKind.PACK,
                     type=self.type,
                     name=self.name,
+                    parameters=self.parameters,
                 )
 
 
@@ -273,6 +274,12 @@ class Template(Object):
         declaration = other.declaration
         if isinstance(self.declaration, Attribute) and isinstance(declaration, Attribute):
             declaration = replace(declaration, type=self.declaration.type)
+        elif (
+            isinstance(self.declaration, Function)
+            and isinstance(declaration, Function)
+            and len(self.declaration.parameters) == len(declaration.parameters)
+        ):
+            declaration = replace(declaration, parameters=self.declaration.parameters, returns=self.declaration.returns)
         if self.name != other.name or self.declaration != declaration or len(self.parameters) != len(other.parameters):
             return False
 
@@ -284,3 +291,26 @@ class Template(Object):
             p1.default = p1.default or p2.default
 
         return True
+
+
+def fold_pack_parameters(parameters: list[Parameter], template_parameters: list[TemplateParameter]) -> list[Parameter]:
+    """parameters with the run that expands a type pack written once, as `A... args`.
+
+    Every parameter expanded from a pack carries the pack's name, and no other two parameters can share a name.
+    """
+    for pack in template_parameters:
+        if pack.kind != TemplateParameterKind.PACK or not pack.name or len(pack.parameters) < 2:
+            continue
+        if any(element.kind != TemplateParameterKind.TYPE for element in pack.parameters):
+            continue
+
+        size = len(pack.parameters)
+        for start in range(len(parameters) - size + 1):
+            run = parameters[start : start + size]
+            if not run[0].name or any(p.name != run[0].name for p in run):
+                continue
+            if [p.type for p in run] != [(element.type, "") for element in pack.parameters]:
+                continue
+            folded = Parameter(name=run[0].name, type=f"{pack.name}...", kind=ParameterKind.POSITIONAL)
+            return [*parameters[:start], folded, *parameters[start + size :]]
+    return parameters

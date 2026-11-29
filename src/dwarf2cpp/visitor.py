@@ -32,8 +32,9 @@ from .models import (
     TemplateParameterKind,
     TypeDef,
     Union,
+    fold_pack_parameters,
 )
-from .post_process import TypeNames, spelled_argument, unqualified_name
+from .post_process import TypeNames, specialization_name, spelled_argument, template_name, unqualified_name
 
 logger = logging.getLogger("dwarf2cpp")
 
@@ -169,6 +170,14 @@ class Visitor:
                 copy_parameter_names(other, first)
             for other in others:
                 copy_parameter_names(first, other)
+
+        for lines in self._templates.values():
+            for templates in lines.values():
+                for template in templates:
+                    if isinstance(template.declaration, Function):
+                        template.declaration.parameters = fold_pack_parameters(
+                            template.declaration.parameters, template.parameters
+                        )
 
         # merge file with others that have the same relative path
         for path, file in self._files.items():
@@ -636,7 +645,13 @@ class Visitor:
             self._functions[key].append(function)
 
         if template_params:
-            function.template = Template(name="")  # without declaration as there is no trivial way to infer that
+            declaration = None
+            if spec is None:
+                declaration = copy.copy(function)
+                declaration.name = template_name(function.name)
+                declaration.is_declaration = True
+            function.name = specialization_name(function.name)
+            function.template = Template(name="", declaration=declaration)
             for template_param in template_params:
                 self.visit(template_param)
                 function.template.parameters.append(self._get(template_param))
