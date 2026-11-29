@@ -24,6 +24,6 @@ using namespace outer::deep;
 using outer::deep::nested::Leaf;
 outer::deep::nested::Leaf leaf;
 } // namespace user
-outer::v1::Versioned versioned;
+outer::Versioned versioned;
 outer::deep::nested::Leaf leaf;
 int read();

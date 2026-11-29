@@ -33,6 +33,7 @@ from .models import (
     TypeDef,
     Union,
 )
+from .post_process import TypeNames
 
 logger = logging.getLogger("dwarf2cpp")
 
@@ -88,6 +89,7 @@ class Visitor:
         self._functions: dict[str, list[Function]] = defaultdict(list)
         self._templates: dict[str | int, dict[int, list[Template]]] = defaultdict(lambda: defaultdict(list))
         self._types = {}
+        self.type_names = TypeNames()
 
     @property
     def files(self) -> Generator[tuple[str, dict[int, list[Object]]], None, None]:
@@ -1076,6 +1078,7 @@ class Visitor:
         if key in self._types:
             return self._types[key]
 
+        self.type_names.record(die)
         printer = DWARFTypePrinter()
         if not split:
             printer.append_qualified_name(die)

@@ -1,80 +1,220 @@
 import re
+from itertools import pairwise
 
+from ._dwarf import DWARFDie, DWARFTypePrinter
 
-def cleanup(content: str) -> str:
-    # Replace every occurrence of 'std::__1::' with 'std::'
-    content = content.replace("std::__1::", "std::")
-    content = content.replace("std::__ndk1::", "std::")
-    content = content.replace(
-        "std::basic_string<char, std::char_traits<char>, std::allocator<char> >",
-        "std::string",
-    )
-    content = content.replace(
-        "std::basic_string_view<char, std::char_traits<char> >",
-        "std::string_view",
-    )
-    content = content.replace(
-        "std::chrono::time_point<std::chrono::steady_clock, std::chrono::duration<long long, std::ratio<1L, 1000000000L> > >",
-        "std::chrono::steady_clock::time_point",
-    )
-    pattern_repl = [
-        # std::unique_ptr
+CLASS_TAGS = {"DW_TAG_structure_type", "DW_TAG_class_type", "DW_TAG_union_type"}
+PACK_TAG = "DW_TAG_GNU_template_parameter_pack"
+PARAMETER_TAGS = {
+    "DW_TAG_template_type_parameter",
+    "DW_TAG_template_value_parameter",
+    "DW_TAG_GNU_template_template_param",
+    PACK_TAG,
+}
+QUALIFIED_TAGS = CLASS_TAGS | {"DW_TAG_enumeration_type", "DW_TAG_typedef", "DW_TAG_namespace"}
+SCOPE_TAGS = CLASS_TAGS | {"DW_TAG_namespace"}
+
+CHAR_LITERAL = r"'(?:\\.[^'\n]*|[^'\\\n])'"
+BRACKETS = re.compile(rf"{CHAR_LITERAL}|[<>()\[\]{{}},]")
+ANGLES = re.compile(rf"{CHAR_LITERAL}|[<>;{{}}\n]")
+NAME = r"(?:[A-Za-z_]\w*|\(anonymous namespace\))"
+TEMPLATE_ID = re.compile(rf"(?<![\w:]){NAME}(?:::{NAME})*<")
+NESTED_TEMPLATE_ID = re.compile(rf"::{NAME}(?:::{NAME})*<")
+
+ALIASES = [
+    (re.compile(rf"(?<![\w:]){pattern}"), replacement)
+    for pattern, replacement in [
+        (r"std::basic_string<char(?:, std::char_traits<char>(?:, std::allocator<char>)?)?\s*>", "std::string"),
+        (r"std::basic_string_view<char(?:, std::char_traits<char>)?\s*>", "std::string_view"),
         (
-            r"std::unique_ptr<(.+?),\s*std::default_delete<\1\s*>\s*>",
-            r"std::unique_ptr<\1>",
+            r"std::chrono::time_point<std::chrono::steady_clock"
+            r"(?:, std::chrono::duration<long long, std::ratio<1L, 1000000000L> >)?\s*>",
+            "std::chrono::steady_clock::time_point",
         ),
-        # std::vector
-        (r"std::vector<(.+?),\s*std::allocator<\1\s*>\s*>", r"std::vector<\1>"),
-        # std::list
-        (r"std::list<(.+?),\s*std::allocator<\1\s*>\s*>", r"std::list<\1>"),
-        # std::deque
-        (r"std::deque<(.+?),\s*std::allocator<\1\s*>\s*>", r"std::deque<\1>"),
-        # std::queue
-        (r"std::queue<(.+?),\s*std::deque<\1\s*>\s*>", r"std::queue<\1>"),
-        # std::unordered_map
-        (
-            r"std::unordered_map<(.+?),\s*(.+?),\s*"
-            r"std::hash<\1\s*>,\s*"
-            r"std::equal_to<\1\s*>,\s*"
-            r"std::allocator<std::pair<(?:const\s*\1|\1\s*const),\s*\2\s*>\s*>\s*>",
-            r"std::unordered_map<\1, \2>",
-        ),
-        # std::unordered_set
-        (
-            r"std::unordered_set<(.+?),\s*std::hash<\1\s*>,\s*"
-            r"std::equal_to<\1\s*>,\s*std::allocator<\1\s*>\s*>",
-            r"std::unordered_set<\1>",
-        ),
-        # std::map
-        (
-            r"std::map<(.+?),\s*(.+?),\s*std::less<\1\s*>,\s*"
-            r"std::allocator<std::pair<(?:const\s*\1|\1\s*const),\s*\2\s*>\s*>\s*>",
-            r"std::map<\1, \2>",
-        ),
-        # std::set
-        (
-            r"std::set<(.+?),\s*std::less<\1\s*>,\s*std::allocator<\1\s*>\s*>",
-            r"std::set<\1>",
-        ),
-        # gsl::span
-        (r"gsl::span<(.+),\s*\d+UL>", r"gsl::span<\1>"),
-        # glm::vec
-        (r"glm::vec<(\d),\s*float,\s*\(glm::qualifier\)0>", r"glm::vec\1"),
-        (r"glm::vec<(\d),\s*int,\s*\(glm::qualifier\)0>", r"glm::ivec\1"),
-        # glm::mat
-        (r"glm::mat<(\d),\s*(\d),\s*float,\s*\(glm::qualifier\)0>", r"glm::mat\1x\2"),
-        # Bedrock::Result
-        (r"Bedrock::Result<(.+?),\s*std::error_code>", r"Bedrock::Result<\1>"),
+        (r"glm::vec<(\d), float(?:, \(glm::qualifier\)0)?>", r"glm::vec\1"),
+        (r"glm::vec<(\d), int(?:, \(glm::qualifier\)0)?>", r"glm::ivec\1"),
+        (r"glm::mat<(\d), (\d), float(?:, \(glm::qualifier\)0)?>", r"glm::mat\1x\2"),
+        (r"Bedrock::Result<(.+?), std::error_code\s*>", r"Bedrock::Result<\1>"),
     ]
+]
 
-    while True:
-        output = content
-        for pattern, repl in pattern_repl:
-            output = re.sub(pattern, repl, output)
 
-        if output == content:
-            break
+def printed(die: DWARFDie) -> str:
+    printer = DWARFTypePrinter()
+    printer.append_qualified_name(die)
+    return str(printer).strip()
 
-        content = output
 
-    return content
+def split_template_name(text: str) -> tuple[str, list[str]] | None:
+    """Split `ns::Box<int, Alloc<int> >` into `ns::Box` and `["int", "Alloc<int>"]`."""
+    depth, start, commas = 0, None, []
+    for match in BRACKETS.finditer(text):
+        token = match.group()
+        if token in "<([{":
+            if depth == 0:
+                start, commas = match.start() if token == "<" else None, []
+            depth += 1
+        elif token in ">)]}":
+            depth -= 1
+            if depth < 0:
+                return None
+        elif token == "," and depth == 1 and start is not None:
+            commas.append(match.start())
+
+    if depth or start is None or not text.endswith(">"):
+        return None
+    if not text[start + 1 : -1].strip():
+        return text[:start], []
+    return text[:start], [text[a + 1 : b].strip() for a, b in pairwise([start, *commas, len(text) - 1])]
+
+
+def closing(text: str, start: int) -> int | None:
+    """The end of the template argument list that the `<` just before start opens."""
+    depth = 1
+    for match in ANGLES.finditer(text, start):
+        token = match.group()
+        if token == "<":
+            depth += 1
+        elif token == ">":
+            depth -= 1
+            if depth == 0:
+                return match.end()
+        elif not token.startswith("'"):
+            return None
+    return None
+
+
+def mentioned(die: DWARFDie) -> list[DWARFDie]:
+    """The DIEs whose names the type printer writes when it prints die."""
+    dies = []
+    if die.tag in QUALIFIED_TAGS and (parent := die.parent) is not None and parent.tag in SCOPE_TAGS:
+        dies.append(parent)
+    if die.tag != "DW_TAG_typedef" and (value := die.find("DW_AT_type")) is not None:
+        dies.append(value.as_referenced_die())
+    if die.tag == "DW_TAG_ptr_to_member_type" and (value := die.find("DW_AT_containing_type")) is not None:
+        dies.append(value.as_referenced_die())
+
+    if die.tag == "DW_TAG_subroutine_type":
+        dies += [c for c in die.children if c.tag == "DW_TAG_formal_parameter"]
+    elif die.tag == PACK_TAG:
+        dies += die.children
+    elif die.tag in CLASS_TAGS:
+        dies += [c for c in die.children if c.tag in PARAMETER_TAGS]
+    return [d for d in dies if d is not None]
+
+
+class TypeNames:
+    """What the DWARF behind the printed type names proves about them.
+
+    The visitor records every type DIE it prints; once the visit is done, cleanup() shortens rendered text with it.
+    """
+
+    def __init__(self) -> None:
+        self.without_defaults: dict[str, str] = {}
+        self.inline_namespaces: dict[str, str] = {}
+        self._heads: set[str] = set()
+        self._seen: set[tuple[bool, int]] = set()
+        self._shortened: dict[str, str] = {}
+        self._inline_pattern: re.Pattern | None = None
+
+    def cleanup(self, text: str) -> str:
+        """text, a type name or a whole header, with every name shortened as far as the DWARF proves equivalent."""
+        text = self.drop_defaults(text)
+        text = self.drop_inline_namespaces(text)
+        for pattern, replacement in ALIASES:
+            text = pattern.sub(replacement, text)
+        return text
+
+    def record(self, die: DWARFDie) -> None:
+        """Record die and every type its printed name mentions."""
+        pending = [die]
+        while pending:
+            die = pending.pop()
+            die = die.resolve_type_unit_reference() or die
+            key = (die.unit.is_type_unit, die.offset)
+            if key in self._seen:
+                continue
+            self._seen.add(key)
+
+            if die.tag in CLASS_TAGS:
+                self._record_specialization(die)
+            elif die.tag == "DW_TAG_namespace" and die.short_name and die.find("DW_AT_export_symbols") is not None:
+                self._record_inline_namespace(die)
+            pending += mentioned(die)
+
+    def _record_specialization(self, die: DWARFDie) -> None:
+        """Map the specialization's name to the same name without its trailing defaulted arguments."""
+        parameters = [c for c in die.children if c.tag in PARAMETER_TAGS]
+        text = printed(die)
+        if not parameters or not (split := split_template_name(text)):
+            return
+
+        head, arguments = split
+        if len(arguments) != sum(len(p.children) if p.tag == PACK_TAG else 1 for p in parameters):
+            return
+
+        defaulted = 0
+        for parameter in reversed(parameters):
+            if parameter.tag == PACK_TAG or parameter.find("DW_AT_default_value") is None:
+                break
+            defaulted += 1
+
+        short = f"{head}<{', '.join(arguments[: len(arguments) - defaulted])}>"
+        if defaulted and len(short) < len(self.without_defaults.get(text, text)):
+            self.without_defaults[text] = short
+            self._heads.add(text[: text.index("<")])
+            self._shortened.clear()
+
+    def _record_inline_namespace(self, die: DWARFDie) -> None:
+        names, kept = [], []
+        while die is not None and die.tag == "DW_TAG_namespace":
+            name = die.short_name or "(anonymous namespace)"
+            names.insert(0, name)
+            if not die.short_name or die.find("DW_AT_export_symbols") is None:
+                kept.insert(0, name)
+            die = die.parent
+        self.inline_namespaces["::".join(names) + "::"] = "".join(f"{name}::" for name in kept)
+        self._inline_pattern = None
+
+    def drop_defaults(self, text: str) -> str:
+        """text with every recorded specialization's trailing defaulted arguments dropped."""
+        parts, position = [], 0
+        while match := TEMPLATE_ID.search(text, position):
+            key = self._specialization_at(text, match)
+            if key is None:
+                parts.append(text[position : match.end()])
+                position = match.end()
+            else:
+                parts += [text[position : match.start()], self._shorten(key)]
+                position = match.start() + len(key)
+        parts.append(text[position:])
+        return "".join(parts)
+
+    def _specialization_at(self, text: str, match: re.Match) -> str | None:
+        """The longest recorded specialization name that starts where match does."""
+        if match.group()[:-1] not in self._heads:
+            return None
+
+        ends = []
+        end = closing(text, match.end())
+        while end is not None:
+            ends.append(end)
+            nested = NESTED_TEMPLATE_ID.match(text, end)
+            end = closing(text, nested.end()) if nested else None
+        for end in reversed(ends):
+            if (key := text[match.start() : end]) in self.without_defaults:
+                return key
+        return None
+
+    def _shorten(self, key: str) -> str:
+        if key not in self._shortened:
+            self._shortened[key] = self.drop_defaults(self.without_defaults[key])
+        return self._shortened[key]
+
+    def drop_inline_namespaces(self, text: str) -> str:
+        if not self.inline_namespaces:
+            return text
+        if self._inline_pattern is None:
+            names = sorted(self.inline_namespaces, key=len, reverse=True)
+            self._inline_pattern = re.compile(r"(?<![\w:])(?:" + "|".join(map(re.escape, names)) + ")")
+        return self._inline_pattern.sub(lambda match: self.inline_namespaces[match.group()], text)

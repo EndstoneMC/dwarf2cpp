@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Omitted an enum's underlying type when it is the one the compiler picks by default
 - Printed in-class floating-point constants as `static constexpr` and initialized non-const static members as `static inline`
 - Fixed crashes on template arguments wider than 64 bits and on packs of template template parameters
+- Dropped defaulted template arguments of any template where DWARF marks them, and kept the ones that are not defaulted, such as a fixed `gsl::span` extent
 
 ## [0.1.0] - 2026-05-16
 

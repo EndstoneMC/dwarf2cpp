@@ -8,7 +8,6 @@ from tqdm import tqdm
 from ._dwarf import DWARFContext
 from .filters import do_insert_name
 from .models import Namespace, Object
-from .post_process import cleanup
 from .visitor import Visitor
 
 logging.basicConfig(level=logging.INFO)
@@ -68,7 +67,7 @@ def main(path: Path, base_dir: str, output_path: Path | None):
 
     for rel_path, file in (pbar := tqdm(visitor.files)):
         result = render_file(env, file)
-        result = cleanup(result)
+        result = visitor.type_names.cleanup(result)
         output_file = output_path / rel_path
         output_file.parent.mkdir(parents=True, exist_ok=True)
         with output_file.open("w", encoding="utf-8") as f:

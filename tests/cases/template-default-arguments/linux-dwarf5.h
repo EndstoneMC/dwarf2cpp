@@ -114,7 +114,7 @@ struct Outer<int> {
     };
 };
 struct Owner {
-    lib::Buffer<int, 8> small;
+    lib::Buffer<int> small;
     lib::Buffer<int, 4> tiny;
 };
 } // namespace lib
@@ -124,12 +124,12 @@ struct Holder {
     std::vector<float> written_out;
     std::string name;
     gsl::span<int> dynamic;
-    gsl::span<int> fixed;
+    gsl::span<int, 4UL> fixed;
     glm::ivec2 cell;
     Bedrock::Result<int> result;
-    lib::Buffer<char, 8> buffer;
-    lib::Outer<int>::Inner<float, float> inner;
-    std::vector<Explicit> * declared_only;
+    lib::Buffer<char> buffer;
+    lib::Outer<int>::Inner<float> inner;
+    std::vector<Explicit, std::allocator<Explicit> > * declared_only;
 };
 Holder holder;
 glm::Bounds bounds;
