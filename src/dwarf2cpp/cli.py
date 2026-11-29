@@ -28,6 +28,11 @@ def switch_namespaces(env: Environment, opened: list[Namespace], chain: list[Nam
     return "".join(closes + opens)
 
 
+def has_unlinked_type_units(ctx: DWARFContext) -> bool:
+    starts = [(unit.is_type_unit, unit.offset) for unit in ctx.info_section_units + ctx.types_section_units]
+    return len(set(starts)) < len(starts)
+
+
 def unqualify(text: str, scope: str) -> str:
     return re.sub(rf"(?<![\w:]){re.escape(scope)}", "", text)
 
@@ -69,6 +74,11 @@ def main(path: Path, base_dir: str, output_path: Path | None, strict: bool):
 
     logger.info(f'Creating DWARF context for "{path.absolute()}"')
     ctx = DWARFContext(str(path))
+    if has_unlinked_type_units(ctx):
+        raise click.ClickException(
+            "Type units in separate sections share DIE offsets, as in an object built with -fdebug-types-section "
+            "and not yet linked. Link it first, for example with ld.lld -r --force-group-allocation."
+        )
     visitor = Visitor(ctx, base_dir, strict)
 
     template_dir = Path(__file__).parent / "templates"

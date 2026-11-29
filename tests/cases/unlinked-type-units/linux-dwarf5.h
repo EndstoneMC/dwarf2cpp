@@ -1,11 +1,1 @@
-namespace lib {
-struct Line {
-    Point from;
-    Point to;
-};
-struct Line {
-    Point from;
-    Point to;
-};
-} // namespace lib
-lib::Point line;
+// ClickException: Type units in separate sections share DIE offsets, as in an object built with -fdebug-types-section and not yet linked. Link it first, for example with ld.lld -r --force-group-allocation.

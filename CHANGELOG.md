@@ -55,6 +55,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Rebuilt a lambda's closure as a lambda expression with its captures and signature, as in `auto add = [](int a, int b) -> int {};`, instead of as an unnamed class
 - Named function and alias template specializations with their template arguments when built with `-gsimple-template-names`
 - Printed `static` on internal free functions and `extern "C"` on functions with C language linkage
+- Stopped with an error that says to link first on an object built with `-fdebug-types-section` and not yet linked, instead of printing wrong types
 
 ## [0.1.0] - 2026-05-16
 
