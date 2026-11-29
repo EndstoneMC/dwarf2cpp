@@ -109,6 +109,12 @@ MEMBER_TAGS = NAMESPACE_MEMBER_TAGS | {"DW_TAG_member"}
 RECORD_TAGS = {"DW_TAG_class_type", "DW_TAG_structure_type", "DW_TAG_union_type"}
 TYPE_TAGS = RECORD_TAGS | {"DW_TAG_enumeration_type"}
 RECORD_KINDS = {"DW_TAG_class_type": Class, "DW_TAG_structure_type": Struct, "DW_TAG_union_type": Union}
+TAG_KEYWORDS = {
+    "DW_TAG_class_type": "class",
+    "DW_TAG_structure_type": "struct",
+    "DW_TAG_union_type": "union",
+    "DW_TAG_enumeration_type": "enum",
+}
 ENUM_BASES = {1: "char", 2: "short", 4: "int", 8: "long long", 16: "__int128"}
 
 CHARACTER_PREFIXES = {
@@ -518,6 +524,26 @@ def is_closure(die: DWARFDie) -> bool:
         child.tag == "DW_TAG_subprogram" and (child.short_name or "").partition("<")[0] == "operator()"
         for child in die.children
     )
+
+
+def is_anonymous_member(die: DWARFDie) -> bool:
+    """Is die a struct or union declared as an anonymous member, one whose member has no name?"""
+    if die.tag not in RECORD_TAGS or (parent := die.parent) is None:
+        return False
+    return any(
+        child.tag == "DW_TAG_member"
+        and child.short_name is None
+        and (ty := child.find("DW_AT_type")) is not None
+        and ty.as_referenced_die() == die
+        for child in parent.children
+    )
+
+
+def unnamed_kind(die: DWARFDie) -> str:
+    """How Clang describes an unnamed type, such as `lambda` or `unnamed struct`."""
+    if is_closure(die):
+        return "lambda"
+    return f"{'anonymous' if is_anonymous_member(die) else 'unnamed'} {TAG_KEYWORDS[die.tag]}"
 
 
 def is_non_static_member(die: DWARFDie) -> bool:
@@ -1770,8 +1796,8 @@ class Visitor:
     def _name_unnamed(self, unit: DWARFUnit, die: DWARFDie) -> str | None:
         """The name Clang spells for an unnamed type that a type in unit mentions.
 
-        A template argument in unit spells it in full. Without one, a closure is named after its line alone, since
-        DWARF records no column for a type.
+        A template argument in unit spells it in full. Without one, it is named after its line alone, since DWARF
+        records no column for a type.
         """
         key = (die.unit.is_type_unit, die.offset)
         if key not in self._unnamed and (unit.is_type_unit, unit.offset) not in self._indexed_units:
@@ -1781,8 +1807,8 @@ class Visitor:
         if key in self._unnamed:
             return self._unnamed[key]
 
-        if is_closure(die) and (path := self._decl_file(die)) and die.decl_line:
-            if is_under(path, self._base_dir):
-                path = posixpath.relpath(path, self._base_dir)
-            return f"(lambda at {path}:{die.decl_line})"
-        return None
+        if die.tag not in TAG_KEYWORDS or not (path := self._decl_file(die)) or not die.decl_line:
+            return None
+        if is_under(path, self._base_dir):
+            path = posixpath.relpath(path, self._base_dir)
+        return f"({unnamed_kind(die)} at {path}:{die.decl_line})"

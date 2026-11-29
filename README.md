@@ -105,8 +105,9 @@ Clang leaves the following out of the debug info, so dwarf2cpp cannot print them
   any other overrider.
 * `= default`. dwarf2cpp prints it only on the copy constructor, move constructor and destructor of a class passed
   by value, which its calling convention requires. In DWARF 4, a deleted one of these prints `= default` too.
-* The column of a lambda. A closure type prints as Clang spells it in a template argument,
-  `(lambda at main.cpp:4:12)`, and as `(lambda at main.cpp:4)` when no template argument names it.
+* The column of a lambda or an unnamed struct, union or enum. Such a type prints as Clang spells it in a template
+  argument, `(lambda at main.cpp:4:12)`, and as `(lambda at main.cpp:4)` or `(unnamed struct at main.cpp:4)` when
+  no template argument names it.
 
 ## Acknowledgements
 
