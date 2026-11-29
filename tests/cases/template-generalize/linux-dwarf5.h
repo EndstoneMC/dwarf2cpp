@@ -4,13 +4,13 @@ public:
     virtual void reset() = 0;
 private:
     T value_;
-    T * next_;
+    T *next_;
     static const int capacity = 4;
 public:
     Holder();
     virtual ~Holder();
     T get() const;
-    void set(const T & value);
+    void set(const T &value);
     static int count();
 };
 template class Holder<int>;
@@ -20,7 +20,7 @@ struct Pair {
     K key;
     V value;
     struct Node {
-        Pair * owner;
+        Pair *owner;
     };
     Node node;
 };
@@ -71,15 +71,15 @@ Slot<double> sd;
 } // namespace store
 template<typename T>
 struct Shapes {
-    T * const fixed;
-    const T * view;
+    T *const fixed;
+    const T *view;
     T (*rows)[3];
-    T * table[2];
+    T *table[2];
     T (*make)(const T &);
     T Shapes::*field;
     int (Shapes::*method)(const Shapes *, T);
-    const T * const * both;
-    void take(T &&, T * *);
+    const T *const *both;
+    void take(T &&, T **);
 };
 extern template struct Shapes<int>;
 extern template struct Shapes<char>;

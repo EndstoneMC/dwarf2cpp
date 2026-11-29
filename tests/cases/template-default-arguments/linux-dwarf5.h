@@ -15,7 +15,7 @@ struct basic_string<char, char_traits<char>, allocator<char> > {
 };
 template<typename T, typename Alloc = allocator<T>>
 struct vector {
-    T * begin;
+    T *begin;
     Alloc alloc;
 };
 extern template struct vector<int, allocator<int> >;
@@ -29,7 +29,7 @@ struct error_code {
 namespace gsl {
 template<typename T, unsigned long Extent = 18446744073709551615UL>
 struct span {
-    T * data;
+    T *data;
 };
 extern template struct span<int, 18446744073709551615UL>;
 extern template struct span<int, 4UL>;

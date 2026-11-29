@@ -29,6 +29,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from ._dwarf import DWARFContext, DWARFDie
+from .filters import do_insert_name
 from .models import Object
 from .post_process import CLASS_TAGS, PARAMETER_TAGS, expand_packs, printed, spelled_argument, split_template_name
 
@@ -828,40 +829,52 @@ def is_const_method(die: DWARFDie) -> bool:
     return False
 
 
-def render(term: Term, inner: str, owner: ClassTemplate | None = None) -> str:
-    """Print a declarator: the type `term` wrapped around `inner`, the declared name."""
+def render(term: Term, name: str = "", owner: ClassTemplate | None = None) -> str:
+    """Print a declarator: the type `term` with `name` inserted where C++ puts it, joined as filters.py joins.
 
-    def join(left: str, right: str) -> str:
-        return f"{left} {right}" if right else left
+    A pack expansion puts its ellipsis before the name, as clang/lib/AST/DeclPrinter.cpp printDeclType does.
+    """
+    if term.op == "...":
+        pattern = term.args[0]
+        return render(pattern, f"...{name}", owner) if name else render(pattern, "", owner) + "..."
+    return do_insert_name(split(term, owner), name)
 
-    def needs_parens(t: Term) -> bool:
-        return t.op in {"[]", "()"}
 
+def split(term: Term, owner: ClassTemplate | None) -> tuple[str, str]:
+    """The type `term` as its text before and after the declared name, spaced as DWARFTypePrinter spaces it."""
     match term.op:
-        case "*" | "&" | "&&":
-            pointee = term.args[0]
-            if needs_parens(pointee):
-                return render(pointee, f"({term.op}{inner})", owner)
-            return render(pointee, f"{term.op} {inner}".rstrip(), owner)
+        case "*" | "&" | "&&" | "::*":
+            target = term.args[0]
+            before, after = split(target, owner)
+            operator = f"{render(term.args[1], '', owner)}::*" if term.op == "::*" else term.op
+            if target.op in {"[]", "()"}:
+                return f"{before}{gap(before)}({operator}", f"){after}"
+            return f"{before}{gap(before)}{operator}", after
         case "const" | "volatile" | "__restrict" | "_Atomic":
+            before, after = split(term.args[0], owner)
             base = term.args[0]
-            if base.op in {"*", "&", "&&", "::*"}:
-                return render(base, f"{term.op} {inner}".rstrip(), owner)
-            return f"{term.op} {render(base, inner, owner)}"
+            while base.op == "[]":
+                base = base.args[0]
+            if base.op in {"*", "::*"}:
+                return f"{before}{gap(before)}{term.op}", after
+            return f"{term.op} {before}", after
         case "[]":
             bound = render(term.args[1], "", owner) if len(term.args) > 1 else ""
-            return render(term.args[0], f"{inner}[{bound}]", owner)
+            before, after = split(term.args[0], owner)
+            return before, f"[{bound}]{after}"
         case "()":
             parameters = ", ".join(render(t, "", owner) for t in term.args[1:])
-            return render(term.args[0], f"{inner}({parameters})", owner)
-        case "::*":
-            member, cls = term.args
-            inner = f"{render(cls, '', owner)}::*{inner}"
-            return render(member, f"({inner})" if needs_parens(member) else inner, owner)
+            before, after = split(term.args[0], owner)
+            return f"{before}{gap(before)}", f"({parameters}){after}"
         case "...":
-            return join(render(term.args[0], "", owner) + "...", inner)
+            return render(term, "", owner), ""
         case _:
-            return join(spell(term, owner), inner)
+            return spell(term, owner), ""
+
+
+def gap(before: str) -> str:
+    """The space DWARFTypePrinter writes before a declarator operator, which it omits after `*`, `&` and `(`."""
+    return "" if not before or before.endswith(("*", "&", "(", " ")) else " "
 
 
 def spell(term: Term, owner: ClassTemplate | None) -> str:
