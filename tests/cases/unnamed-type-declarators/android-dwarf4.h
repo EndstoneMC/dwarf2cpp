@@ -27,4 +27,16 @@ struct Holder {
     };
 };
 Holder holder;
+int sink();
+static (unnamed struct at case.cpp:16) (*array_pointer)[2] = 0; struct {
+    int d;
+};
+static (unnamed struct at case.cpp:17) *__restrict restricted = 0; struct {
+    int s;
+};
+(unnamed struct at case.cpp:18) &&temporary; struct {
+    int r;
+};
+struct structure;
+static structure  *opaque = 0;
 int use();

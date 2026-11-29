@@ -12,7 +12,13 @@ struct Holder {
 };
 Holder holder;
 
+int sink();
+struct { int d; } (*array_pointer)[2];
+struct { int s; } *__restrict restricted;
+struct { int r; } &&temporary = {sink()};
+struct { int e; } *opaque;
+
 int use() {
   return pointer->y + const_pointer->z + array[1].w + pointers[0]->v + *direction + handle->h + holder.member->a +
-         holder.values[1].b;
+         holder.values[1].b + (*array_pointer)[1].d + restricted->s + temporary.r + (opaque != nullptr);
 }
