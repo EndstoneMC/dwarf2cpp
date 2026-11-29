@@ -4,7 +4,8 @@
 {{- "constexpr " if obj.is_constexpr -}}
 {{- "alignas({}) ".format(obj.alignment) if obj.alignment -}}
 {%- if obj.type is string or obj.type is sequence -%}
-  {{ obj.type | insert_name(obj.name) }}
+  {%- set text = obj.type | insert_name(obj.name) -%}
+  {{ text.removeprefix("const ") if obj.is_constexpr else text }}
 {%- else -%}
   {%- with obj = obj.type -%}
     {%- include "{}.jinja".format(obj.kind) with context -%}

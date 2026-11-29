@@ -923,7 +923,6 @@ class Visitor:
                 variable.is_inline = True
             elif (encoding := base_type(ty).find("DW_AT_encoding")) and encoding.as_constant() == DW_ATE_FLOAT:
                 variable.is_constexpr = True
-                variable.type = self._resolve_type(ty.find("DW_AT_type").as_referenced_die(), split=True)
 
         self._set(die, variable)
 

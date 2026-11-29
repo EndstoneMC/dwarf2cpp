@@ -27,7 +27,7 @@ template<typename T>
 struct Table; 
 template<>
 struct Table<int> {
-    static const float load; static constexpr float load = 0.875;
+    static constexpr float load = 0.875;
     int value;
 };
 // ---- use_table.cpp
