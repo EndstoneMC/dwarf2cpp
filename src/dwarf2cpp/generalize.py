@@ -62,7 +62,7 @@ class Term:
         "::"        a type nested in a class; `name` is its own name, args = (enclosing class,)
         "*", "&", "&&", "const", "volatile", ...   a type operator applied to args[0]
         "[]"        an array; args = (element, bound) or (element,) when unbounded
-        "()"        a function type; args = (return type, *parameter types)
+        "()"        a function type; args = (return type, *parameter types), `name` holds its cv-qualifiers
         "::*"       a pointer to member; args = (member type, class)
         "param"     a template parameter, only in generalized Terms; `name` is the parameter
         "..."       a pack expansion, only in generalized Terms; args = (pattern,)
@@ -117,8 +117,7 @@ class TermReader:
             return self.read_array(die)
 
         if tag == "DW_TAG_subroutine_type":
-            parameters = [self.read(self.type_of(c)) for c in die.children if c.tag == "DW_TAG_formal_parameter"]
-            return Term("()", args=(self.read(self.type_of(die)), *parameters), text=printed(die))
+            return self.read_function(die)
 
         if tag == "DW_TAG_ptr_to_member_type":
             owner = die.find("DW_AT_containing_type").as_referenced_die()
@@ -128,6 +127,19 @@ class TermReader:
             return self.read_named(die)
 
         return Term("name", printed(die), text=printed(die))
+
+    def read_function(self, die: DWARFDie) -> Term:
+        """A function type; for a member function, its artificial `this` parameter becomes its cv-qualifiers."""
+        children = [c for c in die.children if c.tag in {"DW_TAG_formal_parameter", "DW_TAG_unspecified_parameters"}]
+        qualifiers = ""
+        if children and children[0].find("DW_AT_artificial"):
+            qualifiers = ("const " if is_const_method(die) else "") + ("volatile" if is_volatile_method(die) else "")
+            children = children[1:]
+        parameters = [
+            Term("name", "...", text="...") if c.tag == "DW_TAG_unspecified_parameters" else self.read(self.type_of(c))
+            for c in children
+        ]
+        return Term("()", qualifiers.strip(), args=(self.read(self.type_of(die)), *parameters), text=printed(die))
 
     def read_array(self, die: DWARFDie) -> Term:
         element = self.read(self.type_of(die))
@@ -865,7 +877,8 @@ def split(term: Term, owner: ClassTemplate | None) -> tuple[str, str]:
         case "()":
             parameters = ", ".join(render(t, "", owner) for t in term.args[1:])
             before, after = split(term.args[0], owner)
-            return f"{before}{gap(before)}", f"({parameters}){after}"
+            qualifiers = f" {term.name}" if term.name else ""
+            return f"{before}{gap(before)}", f"({parameters}){qualifiers}{after}"
         case "...":
             return render(term, "", owner), ""
         case _:

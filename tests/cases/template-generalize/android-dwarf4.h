@@ -75,9 +75,9 @@ struct Shapes {
     const T *view;
     T (*rows)[3];
     T *table[2];
-    T (*make)(const T &);
+    T (*make)(const T &, ...);
     T Shapes::*field;
-    int (Shapes::*method)(const Shapes *, T);
+    int (Shapes::*method)(T) const;
     const T *const *both;
     void take(T &&, T **);
 };
