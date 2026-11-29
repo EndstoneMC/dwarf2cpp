@@ -1,0 +1,26 @@
+template <__int128 N>
+struct Big {
+    int x;
+};
+
+Big<(__int128)1 << 100> big;
+
+template <typename T>
+struct Box {
+    T value;
+};
+
+template <template <typename> class... Ts>
+struct Pack {
+    int x;
+};
+
+Pack<Box, Box> pack;
+
+template <template <typename> class T>
+int size_of = sizeof(T<int>);
+
+int use()
+{
+    return size_of<Box>;
+}
