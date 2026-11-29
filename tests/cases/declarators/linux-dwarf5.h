@@ -2,7 +2,7 @@ struct S {
     int m;
     void f(int);
     void g() const;
-    void h();
+    void h() &&;
     void v();
 };
 struct Declarators {

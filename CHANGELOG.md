@@ -15,6 +15,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Removed
 - Dropped Python 3.10 and 3.11 support (nanobind's stable ABI requires 3.12+)
 
+### Fixed
+- Kept the `&` and `&&` ref-qualifiers of member functions
+
 ## [0.1.0] - 2026-05-16
 
 ### Added

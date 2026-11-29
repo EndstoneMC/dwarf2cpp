@@ -428,6 +428,7 @@ class Visitor:
                 name=name,
                 returns=declaration.returns,
                 is_const=declaration.is_const,
+                ref_qualifier=declaration.ref_qualifier,
                 is_hidden=is_hidden,
             )
         else:
@@ -474,8 +475,6 @@ class Visitor:
                 "DW_AT_specification",
                 "DW_AT_vtable_elem_location",
                 "DW_AT_containing_type",  # used by llvm to link a vtable back to the type for which it was created
-                "DW_AT_reference",
-                "DW_AT_rvalue_reference",
                 "DW_AT_external",
                 "DW_AT_type",
             }:
@@ -491,6 +490,10 @@ class Visitor:
                     function.noreturn = True
                 case "DW_AT_explicit":
                     function.is_explicit = True
+                case "DW_AT_reference":
+                    function.ref_qualifier = "&"
+                case "DW_AT_rvalue_reference":
+                    function.ref_qualifier = "&&"
                 case "DW_AT_object_pointer":
                     pass
                 case "DW_AT_abstract_origin":
