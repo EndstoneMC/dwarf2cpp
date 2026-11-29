@@ -127,12 +127,6 @@ NB_MODULE(_dwarf, m) {
         .value("VIRTUAL", llvm::dwarf::DW_VIRTUALITY_virtual)
         .value("PURE_VIRTUAL", llvm::dwarf::DW_VIRTUALITY_pure_virtual);
 
-    nb::enum_<llvm::dwarf::InlineAttribute>(m, "InlineAttribute", nb::is_arithmetic())
-        .value("NOT_INLINED", llvm::dwarf::DW_INL_not_inlined)
-        .value("INLINED", llvm::dwarf::DW_INL_inlined)
-        .value("DECLARED_NOT_INLINED", llvm::dwarf::DW_INL_declared_not_inlined)
-        .value("DECLARED_INLINED", llvm::dwarf::DW_INL_declared_inlined);
-
     nb::class_<PyDWARFContext>(
         m, "DWARFContext",
         "Top-level entity that deals with DWARF debug information parsing.")
