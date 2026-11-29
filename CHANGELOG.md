@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Rebuilt a class template with several specializations as one generalized definition, followed by an `extern template` declaration for each implicit instantiation
 - Declared a function template with the signature its linkage name mangles, so its parameters read `T` rather than one specialization's types
 - Rebuilt an alias template with several specializations as one `template<...> using` declaration
+- Warned when a class the binary passes by value is printed with a user-provided copy constructor, move constructor or destructor, which would pass it by reference
 
 ### Changed
 - Switched the Python build backend from scikit-build-core-conan to conan-py-build

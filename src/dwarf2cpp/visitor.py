@@ -83,6 +83,8 @@ CPP_LANGUAGES = {
     DW_LANG_C_PLUS_PLUS_20,
 }
 
+DW_CC_PASS_BY_VALUE = 0x05
+
 NAMESPACE_MEMBER_TAGS = {
     "DW_TAG_typedef",
     "DW_TAG_template_alias",
@@ -469,6 +471,32 @@ def function_key(declaration: DWARFDie) -> str | tuple[int, str] | None:
     return key
 
 
+def special_member(function: DWARFDie, record: DWARFDie) -> str | None:
+    if record.short_name is None:
+        return None
+
+    class_name = record.short_name.split("<", maxsplit=1)[0]
+    if function.short_name == f"~{class_name}":
+        return "destructor"
+    if function.short_name != class_name or any(child.tag in PARAMETER_TAGS for child in function.children):
+        return None
+
+    parameters = [
+        child
+        for child in function.children
+        if child.tag == "DW_TAG_formal_parameter" and not child.find("DW_AT_artificial")
+    ]
+    if len(parameters) != 1:
+        return None
+
+    reference = base_type(parameters[0].find("DW_AT_type").as_referenced_die().resolve_type_unit_reference())
+    if reference.tag not in {"DW_TAG_reference_type", "DW_TAG_rvalue_reference_type"}:
+        return None
+    if base_type(reference.find("DW_AT_type").as_referenced_die().resolve_type_unit_reference()) != record:
+        return None
+    return "copy constructor" if reference.tag == "DW_TAG_reference_type" else "move constructor"
+
+
 class Visitor:
     """
     Visitor iterators on compile units to extract data from them.
@@ -479,6 +507,7 @@ class Visitor:
         self._strict = strict
         self._skipped_attributes: set[tuple[str, str]] = set()
         self._skipped_tags: set[tuple[str, str]] = set()
+        self._passed_by_value: set[str] = set()
         self._files: dict[str, dict[int, list[Object]]] = defaultdict(lambda: defaultdict(list))
         self._base_dir = normalize_path(base_dir)
         self._line_table_dirs: dict[int, str] = {}
@@ -1328,13 +1357,13 @@ class Visitor:
             struct.is_packed = self._record_layout(die)[1]
 
         access = AccessAttribute.PRIVATE if isinstance(struct, Class) else AccessAttribute.PUBLIC
+        passed_by_value = False
 
         for attribute in die.attributes:
             if attribute.name in {
                 "DW_AT_name",
                 "DW_AT_decl_file",
                 "DW_AT_decl_line",
-                "DW_AT_calling_convention",
                 "DW_AT_byte_size",  # TODO: this can be useful
                 "DW_AT_declaration",
                 "DW_AT_containing_type",
@@ -1348,12 +1377,15 @@ class Visitor:
                     struct.alignment = attribute.value.as_constant()
                 case "DW_AT_accessibility":
                     struct.access = AccessAttribute(attribute.value.as_constant())
+                case "DW_AT_calling_convention":
+                    passed_by_value = attribute.value.as_constant() == DW_CC_PASS_BY_VALUE
                 case _:
                     self._unhandled_attribute(die, attribute.name)
 
         self._set(die, struct)
 
         padding = unnamed_bitfields(die, self.context.cu_addr_size)
+        user_provided = []
         template_params = []
         linkage_names = set()
         for child in die.children:
@@ -1396,6 +1428,10 @@ class Visitor:
 
                 if child.tag in {"DW_TAG_member", "DW_TAG_variable"} and child.find("DW_AT_external"):
                     member.is_static = True
+
+                if passed_by_value and child.tag == "DW_TAG_subprogram" and not member.is_deleted:
+                    if kind := special_member(child, die):
+                        user_provided.append(kind)
 
                 # If no accessibility attribute is present, private access is assumed for members of a
                 # class and public access is assumed for members of a structure, union, or interface
@@ -1453,6 +1489,9 @@ class Visitor:
 
         if struct.is_closure:
             self._rebuild_lambda(die, struct)
+
+        if user_provided:
+            self._passed_by_reference(die, user_provided)
 
         if template_params:
             struct.name = unqualified_name(die)
@@ -1577,6 +1616,20 @@ class Visitor:
         if (parent.tag, child.tag) not in self._skipped_tags:
             self._skipped_tags.add((parent.tag, child.tag))
             logger.warning(f"Skipped unhandled child tag {child.tag} in {parent.tag}, first at DIE {child.offset:#x}")
+
+    def _passed_by_reference(self, record: DWARFDie, kinds: list[str]) -> None:
+        printer = DWARFTypePrinter()
+        printer.append_scopes(record.parent)
+        printer.append_unqualified_name(record)
+        name = str(printer)
+        if name not in self._passed_by_value:
+            self._passed_by_value.add(name)
+            *others, last = dict.fromkeys(kinds)
+            listed = f"{', '.join(others)} and {last}" if others else last
+            logger.warning(
+                f"{name} is passed by value, but the header declares a user-provided {listed}, "
+                f"which passes it by reference, first at DIE {record.offset:#x}"
+            )
 
     def _resolve_type(self, die: DWARFDie, split=False) -> str | tuple[str, str]:
         die = die.resolve_type_unit_reference()
