@@ -2,9 +2,9 @@ struct Holder {
     template<typename U>
     void assign(U value); 
     template<>
-    void assign(double value); 
+    void assign<double>(double value); 
     template<>
-    void assign(int value);
+    void assign<int>(int value);
     template<typename U>
     bool operator<(U other) const; 
     template<>
@@ -13,18 +13,18 @@ struct Holder {
 template<typename T>
 T convert(int value); 
 template<>
-float convert(int value); 
+float convert<float>(int value); 
 template<>
-long convert(int value);
+long convert<long>(int value);
 template<typename... A>
 int count(A... args); 
 template<>
-int count(int args, double args);
+int count<int, double>(int args, double args);
 struct Sink {
     template<typename... A>
     void push(A... values); 
     template<>
-    void push(int values, char values);
+    void push<int, char>(int values, char values);
 };
 struct Converter {
     template<typename U>
@@ -35,8 +35,8 @@ struct Converter {
 template<typename T>
 void store(T const&value, T*out); 
 template<>
-void store(const int &value, int *out);
+void store<int>(const int &value, int *out);
 template<typename... A>
 int forward_all(A const&... args); 
 template<>
-int forward_all(const int &args, const char &args);
+int forward_all<int, char>(const int &args, const char &args);

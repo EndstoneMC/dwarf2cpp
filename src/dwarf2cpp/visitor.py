@@ -899,6 +899,7 @@ class Visitor:
                 pattern = demangle_function_pattern(die.linkage_name, names)
             declaration = None
             if spec is None:
+                function.name = unqualified_name(die)
                 declaration = copy.copy(function)
                 declaration.name = pattern.base_name if pattern else template_name(function.name)
                 declaration.is_declaration = True
