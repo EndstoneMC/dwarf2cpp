@@ -144,6 +144,17 @@ def in_unnamed_namespace(die: DWARFDie) -> bool:
     return False
 
 
+def in_unnameable_scope(die: DWARFDie) -> bool:
+    parent = die.parent
+    while parent is not None:
+        if parent.tag in {"DW_TAG_subprogram", "DW_TAG_lexical_block"}:
+            return True
+        if parent.tag in RECORD_TAGS and (parent.resolve_type_unit_reference() or parent).find("DW_AT_name") is None:
+            return True
+        parent = parent.parent
+    return False
+
+
 def function_key(declaration: DWARFDie) -> str | tuple[int, str] | None:
     key = declaration.linkage_name
     if key is None and declaration.parent.tag not in RECORD_TAGS:
@@ -475,6 +486,7 @@ class Visitor:
         if spec is not None:
             spec = spec.as_referenced_die()
             assert spec.tag == "DW_TAG_subprogram", "Expected DW_TAG_subprogram for DW_AT_specification attribute."
+            is_hidden = is_hidden or in_unnameable_scope(spec)
 
             self.visit(spec)
             declaration = self._get(spec)
@@ -490,11 +502,6 @@ class Visitor:
             printer.append_scopes(spec.parent)
             printer.append_unqualified_name(spec)
             name = str(printer)
-
-            function_name = name.split("<", maxsplit=1)[0]
-            if function_name.endswith("class ::operator()"):
-                # lambda function definitions - skip them
-                return
 
             function = Function(
                 name=name,
