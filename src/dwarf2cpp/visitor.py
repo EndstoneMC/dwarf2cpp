@@ -634,10 +634,6 @@ class Visitor:
     def visit_member(self, die: DWARFDie) -> None:
         self._handle_attribute(die)
 
-        member = self._get(die)
-        if member and die.find("DW_AT_external"):
-            member.is_static = True
-
     def visit_subprogram(self, die: DWARFDie) -> None:
         spec = die.find("DW_AT_specification")
         if spec is None and die.find("DW_AT_abstract_origin") is not None:
@@ -1215,8 +1211,7 @@ class Visitor:
                     storage, widths = padding[child.offset]
                     member.padding = [f"{self._resolve_type(storage)} : {width}" for width in widths]
 
-                # DW_TAG_variable as a child of a class/struct is a static data member
-                if child.tag == "DW_TAG_variable":
+                if child.tag in {"DW_TAG_member", "DW_TAG_variable"} and child.find("DW_AT_external"):
                     member.is_static = True
 
                 # If no accessibility attribute is present, private access is assumed for members of a
