@@ -32,6 +32,7 @@ class Attributes:
     accessibility: AccessAttribute | None = unsigned(AccessAttribute)
     alignment: int | None = unsigned()
     artificial: bool = flag()
+    calling_convention: int | None = unsigned()
     declaration: bool = flag(inherited=False)
     deleted: bool = flag()
     enum_class: bool = flag()

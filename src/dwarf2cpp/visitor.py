@@ -1566,10 +1566,9 @@ class Visitor:
             struct.is_packed = self._record_layout(die)[1]
 
         access = AccessAttribute.PRIVATE if isinstance(struct, Class) else AccessAttribute.PUBLIC
-        passed_by_value = False
-
-        for attribute in die.attributes:
-            if attribute.name in {
+        attributes = self._attributes(
+            die,
+            {
                 "DW_AT_name",
                 "DW_AT_decl_file",
                 "DW_AT_decl_line",
@@ -1578,23 +1577,20 @@ class Visitor:
                 "DW_AT_containing_type",
                 "DW_AT_export_symbols",
                 "DW_AT_signature",
-            }:
-                continue
-
-            match attribute.name:
-                case "DW_AT_alignment":
-                    alignment = attribute.value.as_unsigned_constant()
-                    natural, packed = self._record_layout(die)
-                    if packed or natural is None or alignment >= natural:
-                        struct.alignment = alignment
-                    else:
-                        struct.pack = alignment
-                case "DW_AT_accessibility":
-                    struct.access = AccessAttribute(attribute.value.as_unsigned_constant())
-                case "DW_AT_calling_convention":
-                    passed_by_value = attribute.value.as_unsigned_constant() == DW_CC_PASS_BY_VALUE
-                case _:
-                    self._unhandled_attribute(die, attribute.name)
+                "DW_AT_alignment",
+                "DW_AT_accessibility",
+                "DW_AT_calling_convention",
+            },
+        )
+        if attributes.alignment is not None:
+            natural, packed = self._record_layout(die)
+            if packed or natural is None or attributes.alignment >= natural:
+                struct.alignment = attributes.alignment
+            else:
+                struct.pack = attributes.alignment
+        if attributes.accessibility is not None:
+            struct.access = attributes.accessibility
+        passed_by_value = attributes.calling_convention == DW_CC_PASS_BY_VALUE
 
         self._set(die, struct)
 
@@ -1667,26 +1663,15 @@ class Visitor:
 
             match child.tag:
                 case "DW_TAG_inheritance":
-                    inherit_access = None
-                    base = self._resolve_type(child.find("DW_AT_type").as_referenced_die())
-                    for attribute in child.attributes:
-                        if attribute.name in {
-                            "DW_AT_type",
-                            "DW_AT_data_member_location",
-                        }:
-                            continue
+                    inheritance = self._attributes(
+                        child, {"DW_AT_type", "DW_AT_data_member_location", "DW_AT_accessibility", "DW_AT_virtuality"}
+                    )
+                    base = self._resolve_type(inheritance.type)
+                    if inheritance.virtuality is not None:
+                        assert inheritance.virtuality != VirtualityAttribute.NONE, "Expected non-NONE virtuality"
+                        base = "virtual " + base
 
-                        match attribute.name:
-                            case "DW_AT_accessibility":
-                                inherit_access = AccessAttribute(attribute.value.as_unsigned_constant())
-                            case "DW_AT_virtuality":
-                                virtuality = VirtualityAttribute(attribute.value.as_unsigned_constant())
-                                assert virtuality != VirtualityAttribute.NONE, "Expected non-NONE virtuality"
-                                base = "virtual " + base
-                            case _:
-                                self._unhandled_attribute(child, attribute.name)
-
-                    struct.bases.append((base, inherit_access))
+                    struct.bases.append((base, inheritance.accessibility))
 
                 case _:
                     self._unhandled_tag(die, child)
