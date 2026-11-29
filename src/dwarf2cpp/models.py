@@ -175,6 +175,7 @@ class Struct(Object):
 
         for lineno, objects in other.members.items():
             self.members[lineno] = merge_objects(self.members[lineno] + objects)
+        merge_moved_functions(self.members)
 
         self.alignment = self.alignment or other.alignment
         self.pack = self.pack or other.pack
@@ -332,6 +333,21 @@ def merge_objects(objects: list[Object]) -> list[Object]:
         result.append(item)
         same.append(item)
     return result
+
+
+def merge_moved_functions(members: dict[int, list[Object]]) -> None:
+    """Keep each member function at its smallest line, merging into it the copies that another unit declares at the
+    line of the function's definition, as it does for a method of a class template."""
+    earlier = defaultdict(list)
+    for lineno in sorted(members):
+        kept = []
+        for member in members[lineno]:
+            if isinstance(member, Function):
+                if any(function.merge(member) for function in earlier[member.name]):
+                    continue
+                earlier[member.name].append(member)
+            kept.append(member)
+        members[lineno] = kept
 
 
 def apply_pattern(function: Function, pattern: FunctionPattern) -> None:

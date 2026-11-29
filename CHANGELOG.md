@@ -74,6 +74,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Printed records declared under `#pragma pack` with `_Pragma("pack(push, N)")` instead of an `alignas(N)` that did not compile
 - Kept member function overloads that differ only in const, volatile or ref qualifiers when two units' copies of a class are merged
 - Printed member alignments below the type's own as `__attribute__((aligned(N)))`, or on the typedef in DWARF 4, instead of an `alignas(N)` that did not compile
+- Printed a class template's method once, at its declaration in the class, when units disagree on its line
 
 ## [0.1.0] - 2026-05-16
 

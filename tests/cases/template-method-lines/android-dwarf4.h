@@ -16,5 +16,4 @@ struct Box<int> {
     int count(int);
     int other();
     int v;
-    int count();
 };

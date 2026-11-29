@@ -1,4 +1,4 @@
-from dwarf2cpp.models import Attribute, Function, Parameter, Struct, merge_objects
+from dwarf2cpp.models import Attribute, Function, Object, Parameter, Struct, merge_objects
 
 
 def test_the_same_object_twice_is_kept_once() -> None:
@@ -42,3 +42,20 @@ def test_thousands_of_entities_on_one_line_keep_their_order() -> None:
     fields = [Attribute(name=f"f{i}", type="int") for i in range(5000)]
     copies = [Attribute(name=f"f{i}", type="int") for i in range(5000)]
     assert merge_objects(fields + copies) == fields
+
+
+def box(members: dict[int, list[Object]]) -> Struct:
+    struct = Struct(name="Box<int>")
+    struct.members.update(members)
+    return struct
+
+
+def test_a_method_one_copy_declares_at_its_definition_line_keeps_its_smallest_line() -> None:
+    for drifted_first in (False, True):
+        by_int = [Parameter(name="", type="int")]
+        in_class = box({3: [Function(name="count")], 4: [Function(name="count", parameters=by_int)]})
+        drifted = box({4: [Function(name="count", parameters=by_int)], 10: [Function(name="count")]})
+        merged, copy = (drifted, in_class) if drifted_first else (in_class, drifted)
+        assert merged.merge(copy)
+        counts = {line: [len(f.parameters) for f in objects] for line, objects in merged.members.items() if objects}
+        assert counts == {3: [0], 4: [1]}
