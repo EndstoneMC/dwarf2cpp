@@ -1,10 +1,13 @@
 import copy
 import logging
+import math
 import ntpath
 import posixpath
 import struct
 import typing
 from collections import defaultdict
+from decimal import Decimal, localcontext
+from fractions import Fraction
 from typing import Any, Callable, Generator
 
 from tqdm import tqdm
@@ -13,6 +16,7 @@ from ._dwarf import (
     AccessAttribute,
     DWARFContext,
     DWARFDie,
+    DWARFFormValue,
     DWARFTypePrinter,
     DWARFUnit,
     VirtualityAttribute,
@@ -47,7 +51,13 @@ from .post_process import (
 
 logger = logging.getLogger("dwarf2cpp")
 
+DW_ATE_BOOLEAN = 0x02
 DW_ATE_FLOAT = 0x04
+DW_ATE_SIGNED = 0x05
+DW_ATE_SIGNED_CHAR = 0x06
+DW_ATE_UNSIGNED_CHAR = 0x08
+DW_ATE_UTF = 0x10
+
 NAMESPACE_MEMBER_TAGS = {
     "DW_TAG_typedef",
     "DW_TAG_template_alias",
@@ -63,19 +73,13 @@ NAMESPACE_MEMBER_TAGS = {
 
 RECORD_TAGS = {"DW_TAG_class_type", "DW_TAG_structure_type", "DW_TAG_union_type"}
 
-
-def float_to_str(value: float) -> str:
-    s = f"{value:.7f}".rstrip("0")
-    if s[-1] == ".":
-        s += "0"
-    return s
-
-
-def double_to_str(value: float) -> str:
-    s = f"{value:.16f}".rstrip("0")
-    if s[-1] == ".":
-        s += "0"
-    return s
+CHARACTER_PREFIXES = {
+    (DW_ATE_SIGNED_CHAR, 1): "",
+    (DW_ATE_UNSIGNED_CHAR, 1): "",
+    (DW_ATE_UTF, 1): "u8",
+    (DW_ATE_UTF, 2): "u",
+    (DW_ATE_UTF, 4): "U",
+}
 
 
 def base_type(die: DWARFDie) -> DWARFDie:
@@ -88,6 +92,65 @@ def base_type(die: DWARFDie) -> DWARFDie:
     } and (ty := die.find("DW_AT_type")):
         die = ty.as_referenced_die().resolve_type_unit_reference()
     return die
+
+
+def encoding(die: DWARFDie) -> int | None:
+    attribute = base_type(die).find("DW_AT_encoding")
+    return attribute.as_constant() if attribute is not None else None
+
+
+def byte_size(die: DWARFDie) -> int | None:
+    attribute = base_type(die).find("DW_AT_byte_size")
+    return attribute.as_constant() if attribute is not None else None
+
+
+def is_signed_enum(die: DWARFDie) -> bool:
+    underlying = die.find("DW_AT_type")
+    return underlying is None or encoding(underlying.as_referenced_die()) in {DW_ATE_SIGNED, DW_ATE_SIGNED_CHAR}
+
+
+def is_block(value: DWARFFormValue) -> bool:
+    return value.form.startswith("DW_FORM_block") or value.form == "DW_FORM_data16"
+
+
+def constant_integer(value: DWARFFormValue, signed: bool) -> int:
+    if is_block(value):
+        return int.from_bytes(value.as_block(), "little", signed=signed)
+    return value.as_constant()
+
+
+def float_literal(bits: int, size: int) -> str:
+    fmt = "<f" if size == 4 else "<d"
+    value = struct.unpack(fmt, bits.to_bytes(size, "little"))[0]
+    if not math.isfinite(value):
+        return str(value)
+
+    for digits in range(1, 18):
+        text = f"{value:.{digits}g}"
+        if struct.unpack(fmt, struct.pack(fmt, float(text)))[0] == value:
+            break
+    return text if "." in text or "e" in text else text + ".0"
+
+
+def long_double_literal(data: bytes) -> str:
+    bits = int.from_bytes(data, "little")
+    if len(data) == 10:
+        exponent = (bits >> 64) & 0x7FFF
+        fraction_bits, integer_bit, digits = 63, (bits >> 63) & 1, 21
+    else:
+        exponent = (bits >> 112) & 0x7FFF
+        fraction_bits, integer_bit, digits = 112, int(exponent != 0), 36
+
+    fraction = bits & ((1 << fraction_bits) - 1)
+    sign = "-" if bits >> (8 * len(data) - 1) else ""
+    if exponent == 0x7FFF:
+        return f"{sign}inf" if fraction == 0 else "nan"
+
+    significand = (integer_bit << fraction_bits) | fraction
+    value = Fraction(significand) * Fraction(2) ** (max(exponent, 1) - 16383 - fraction_bits)
+    with localcontext(prec=digits):
+        text = str((Decimal(value.numerator) / value.denominator).normalize())
+    return f"{sign}{text if '.' in text or 'E' in text else text + '.0'}L"
 
 
 def implicit_enum_base(enum: Enum) -> str | None:
@@ -441,12 +504,8 @@ class Visitor:
         for child in die.children:
             match child.tag:
                 case "DW_TAG_enumerator":
-                    enum.values.append(
-                        (
-                            child.short_name,
-                            child.find("DW_AT_const_value").as_constant(),
-                        )
-                    )
+                    value = constant_integer(child.find("DW_AT_const_value"), is_signed_enum(die))
+                    enum.values.append((child.short_name, value))
                 case _:
                     raise ValueError(f"Unhandled child tag {child.tag}")
 
@@ -918,18 +977,7 @@ class Visitor:
 
             match attribute.name:
                 case "DW_AT_const_value":
-                    val = attribute.value.as_constant()
-                    t = variable.type[0]
-                    if t.endswith("float"):
-                        variable.default_value = float_to_str(struct.unpack("f", struct.pack("I", val))[0])
-                    elif t.endswith("double"):
-                        variable.default_value = double_to_str(struct.unpack("d", struct.pack("Q", val))[0])
-                    elif t.endswith("char") and 32 <= val < 127:
-                        variable.default_value = f"'{chr(val)}'"
-                    elif t.endswith("bool"):
-                        variable.default_value = "true" if bool(val) else "false"
-                    else:
-                        variable.default_value = val
+                    variable.default_value = self._constant(attribute.value, ty)
 
                 case "DW_AT_alignment":
                     variable.alignment = attribute.value.as_constant()
@@ -973,7 +1021,7 @@ class Visitor:
         }:
             if ty.tag != "DW_TAG_const_type":
                 variable.is_inline = True
-            elif (encoding := base_type(ty).find("DW_AT_encoding")) and encoding.as_constant() == DW_ATE_FLOAT:
+            elif encoding(ty) == DW_ATE_FLOAT:
                 variable.is_constexpr = True
 
         self._set(die, variable)
@@ -1114,6 +1162,31 @@ class Visitor:
             for template_param in template_params:
                 self.visit(template_param)
                 struct.template.parameters.append(self._get(template_param))
+
+    def _constant(self, value: DWARFFormValue, ty: DWARFDie) -> int | str:
+        base = base_type(ty)
+        if base.tag == "DW_TAG_enumeration_type":
+            signed = is_signed_enum(base)
+            number = constant_integer(value, signed)
+            name = self._resolve_type(base) if base.short_name else None
+            for child in base.children:
+                if constant_integer(child.find("DW_AT_const_value"), signed) == number:
+                    return f"{name}::{child.short_name}" if name else child.short_name
+            return f"{name}({number})" if name else number
+
+        kind, size = encoding(base), byte_size(base)
+        if kind == DW_ATE_FLOAT and is_block(value):
+            return long_double_literal(value.as_block())
+        if kind == DW_ATE_FLOAT and size in (4, 8):
+            return float_literal(value.as_constant(), size)
+
+        number = constant_integer(value, kind in {DW_ATE_SIGNED, DW_ATE_SIGNED_CHAR})
+        if kind == DW_ATE_BOOLEAN:
+            return "true" if number else "false"
+        if (prefix := CHARACTER_PREFIXES.get((kind, size))) is not None and 32 <= number < 127:
+            character = chr(number)
+            return f"{prefix}'\\{character}'" if character in "'\\" else f"{prefix}'{character}'"
+        return number
 
     def _decl_file(self, die: DWARFDie) -> str | None:
         path = die.decl_file
