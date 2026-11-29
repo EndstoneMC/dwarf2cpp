@@ -1,3 +1,4 @@
+// ---- case.cpp
 struct Point {
     int x; int y;
 };
@@ -20,3 +21,14 @@ struct Config {
 };
 Config config;
 int use(int i);
+Table<int> table;
+// ---- table.h
+template<typename T>
+struct Table; 
+template<>
+struct Table<int> {
+    static const float load; static constexpr float load = 0.875;
+    int value;
+};
+// ---- use_table.cpp
+float load();

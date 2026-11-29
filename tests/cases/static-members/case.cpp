@@ -1,3 +1,5 @@
+#include "table.h"
+
 struct Point {
   int x, y;
 };
@@ -28,3 +30,5 @@ int use(int i) {
          Config::declared_only + static_cast<int>(Config::ratio * Config::scale) + Config::label[i] + Config::name[i] +
          Config::origin.y;
 }
+
+Table<int> table;
