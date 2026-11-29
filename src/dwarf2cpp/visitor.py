@@ -218,6 +218,13 @@ def in_unnameable_scope(die: DWARFDie) -> bool:
     return False
 
 
+def enclosing_namespace(die: DWARFDie) -> DWARFDie | None:
+    parent = die.parent
+    while parent is not None and parent.tag != "DW_TAG_namespace":
+        parent = parent.parent
+    return parent
+
+
 def function_key(declaration: DWARFDie) -> str | tuple[int, str] | None:
     key = declaration.linkage_name
     if key is None and declaration.parent.tag not in RECORD_TAGS:
@@ -572,6 +579,8 @@ class Visitor:
                 ref_qualifier=declaration.ref_qualifier,
                 is_hidden=is_hidden,
             )
+            if (namespace := enclosing_namespace(spec)) is not None:
+                function.parent = self._get(namespace)
         else:
             if die.find("DW_AT_artificial") is not None:
                 return

@@ -32,13 +32,15 @@ struct Holder : virtual VBase {
     Kind kind;
     Holder::Inner inner;
 };
+void Plain::method();
 } // namespace lib
-void lib::Plain::method();
 lib::Holder holder;
 lib::VBase vbase;
 lib::Shared shared;
 // ---- other.cpp
-void lib::Shared::touch();
+namespace lib {
+void Shared::touch();
+} // namespace lib
 // ---- shared.h
 namespace lib {
 struct Shared {

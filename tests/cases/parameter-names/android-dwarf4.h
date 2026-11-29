@@ -47,8 +47,8 @@ namespace {
 struct Impl {
     int run(int caseRun);
 };
+int Impl::run(int caseRun);
 } // namespace anonymous
-int (anonymous namespace)::Impl::run(int caseRun);
 int use(int k);
 // ---- defs.cpp
 int sink(int);
@@ -63,8 +63,8 @@ struct Impl {
     int run(int);
     int walk(int defsWalk);
 };
+int Impl::walk(int defsWalk);
 } // namespace anonymous
-int (anonymous namespace)::Impl::walk(int defsWalk);
 int useDefs(int q);
 // ---- header.h
 int hfree(int defFree);

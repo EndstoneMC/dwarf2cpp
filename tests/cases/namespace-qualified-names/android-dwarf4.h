@@ -14,10 +14,8 @@ struct Holder {
     Item get() const;
     void set(const Item & value);
 };
-} // namespace ns
-ns::Item ns::Holder::get() const;
-void ns::Holder::set(const ns::Item & value);
-namespace ns {
+Item Holder::get() const;
+void Holder::set(const Item & value);
 Item make(int id);
 Item global_item;
 Item * global_pointer;
