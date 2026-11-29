@@ -1,0 +1,18 @@
+template <wchar_t A, char8_t B, char16_t C, char32_t D>
+struct Letters {
+    int x;
+};
+
+Letters<L'w', u8'x', u'y', U'z'> plain;
+Letters<L'\n', u8'\'', u'\\', U'\t'> escaped;
+Letters<L'\x7f', u8'\xff', u'\u00e9', U'\U0001F600'> numeric;
+Letters<L'\u20ac', u8'\0', u'\uffff', U'\U0010FFFF'> wide;
+Letters<(wchar_t)-1, u8'"', u'\a', U'\x80'> negative;
+
+template <char16_t C>
+int code = C;
+
+int use()
+{
+    return code<u'a'> + code<u'\u4e2d'>;
+}
