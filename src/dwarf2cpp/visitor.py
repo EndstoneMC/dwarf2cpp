@@ -48,6 +48,8 @@ from .models import (
 from .post_process import (
     ALIAS_TAGS,
     DW_CC_PASS_BY_VALUE,
+    MARK,
+    MODIFIER_TAGS,
     PARAMETER_TAGS,
     TypeNames,
     base_type,
@@ -117,6 +119,7 @@ TAG_KEYWORDS = {
     "DW_TAG_union_type": "union",
     "DW_TAG_enumeration_type": "enum",
 }
+DECLARATOR_TAGS = MODIFIER_TAGS | {"DW_TAG_restrict_type", "DW_TAG_array_type"}
 ENUM_BASES = {1: "char", 2: "short", 4: "int", 8: "long long", 16: "__int128"}
 
 CHARACTER_PREFIXES = {
@@ -555,6 +558,23 @@ def is_anonymous_member(die: DWARFDie) -> bool:
     )
 
 
+def in_place_type(die: DWARFDie) -> DWARFDie | None:
+    """The unnamed type that a declaration of type die defines: die itself, or a type other than a closure that
+    its pointers, references, arrays and cv-qualifiers wrap."""
+    wrapped = die
+    while wrapped is not None and wrapped.tag in DECLARATOR_TAGS:
+        value = wrapped.find("DW_AT_type")
+        wrapped = value.as_referenced_die().resolve_type_unit_reference() if value else None
+    if (
+        wrapped is None
+        or wrapped.tag not in TAG_KEYWORDS
+        or wrapped.short_name is not None
+        or wrapped.find("DW_AT_declaration")
+    ):
+        return None
+    return wrapped if wrapped == die or not is_closure(wrapped) else None
+
+
 def unnamed_kind(die: DWARFDie) -> str:
     """How Clang describes an unnamed type, such as `lambda` or `unnamed struct`."""
     if is_closure(die):
@@ -821,17 +841,10 @@ class Visitor:
         typedef = TypeDef(name=die.short_name, access=attributes.accessibility, alignment=attributes.alignment)
         if attributes.type is not None:
             type_die = attributes.type.resolve_type_unit_reference()
-            if type_die.short_name is None and type_die.tag in {
-                "DW_TAG_class_type",
-                "DW_TAG_union_type",
-                "DW_TAG_enumeration_type",
-                "DW_TAG_structure_type",
-            }:
+            if (defined := in_place_type(type_die)) is not None:
                 # this is an in-place declaration
-                self.visit(type_die)
-                value = self._get(type_die)
-                value.is_implicit = True
-                typedef.value = value
+                typedef.value = self._define_in_place(defined)
+                typedef.qualifiers, typedef.declarator = self._declarator(type_die, defined)
             else:
                 typedef.value = self._resolve_type(type_die)
 
@@ -1466,16 +1479,11 @@ class Visitor:
             inner = inner.as_referenced_die().resolve_type_unit_reference() if inner else None
             if inner is not None and is_closure(inner):
                 variable.is_const, ty = True, inner
-        if (
-            ty.short_name is None
-            and ty.tag in {"DW_TAG_class_type", "DW_TAG_union_type", "DW_TAG_enumeration_type", "DW_TAG_structure_type"}
-            and not (is_closure(ty) and is_non_static_member(die))
-        ):
+        defined = in_place_type(ty)
+        if defined is not None and not (is_closure(defined) and is_non_static_member(die)):
             # this is an in-place declaration
-            self.visit(ty)
-            value = self._get(ty)
-            value.is_implicit = True
-            variable.type = value
+            variable.type = self._define_in_place(defined)
+            variable.qualifiers, variable.declarator = self._declarator(ty, defined)
         else:
             variable.type = self._resolve_type(ty, split=True)
 
@@ -1867,6 +1875,31 @@ class Visitor:
             self._types[key] = (before, after)
 
         return self._types[key]
+
+    def _define_in_place(self, die: DWARFDie) -> Class | Struct | Union | Enum:
+        self.visit(die)
+        value = self._get(die)
+        value.is_implicit = True
+        return value
+
+    def _declarator(self, ty: DWARFDie, defined: DWARFDie) -> tuple[str, tuple[str, str]]:
+        """What a declaration of type ty prints around the definition of defined: the qualifiers before it, and the
+        declarator's text before and after the name."""
+
+        def mark(die: DWARFDie) -> str | None:
+            return MARK if die == defined else None
+
+        printer = DWARFTypePrinter(name_unnamed=mark)
+        inner = printer.append_qualified_name_before(ty)
+        head, _, tail = str(printer).strip().partition(MARK)
+        printer = DWARFTypePrinter(name_unnamed=mark)
+        printer.append_unqualified_name_after(ty, inner)
+        after = str(printer).strip()
+
+        printer = DWARFTypePrinter()
+        if (parent := defined.parent) is not None:
+            printer.append_scopes(parent)
+        return head.removesuffix(str(printer)), (tail.strip(), after)
 
     def _name_unnamed(self, unit: DWARFUnit, die: DWARFDie) -> str | None:
         """The name Clang spells for an unnamed type that a type in unit mentions.

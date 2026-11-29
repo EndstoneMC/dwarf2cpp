@@ -10,9 +10,10 @@
 {%- if obj.value is none or obj.value is string -%}
   using {{ obj.name }}{{ aligned }} = {{ obj.value if obj.value else "void" }}
 {%- else -%}
+  typedef {{ obj.qualifiers }}
   {%- with obj = obj.value -%}
-    typedef {% include "{}.jinja".format(obj.kind) with context -%}
+    {% include "{}.jinja".format(obj.kind) with context -%}
   {%- endwith -%}
-  {{ " " ~ obj.name }}{{ aligned }}
+  {{ " " ~ (obj.declarator | insert_name(obj.name)).lstrip() }}{{ aligned }}
 {%- endif -%}
 {%- endif -%}

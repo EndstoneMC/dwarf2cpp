@@ -68,12 +68,17 @@ class Attribute(Object):
     is_inline: bool = False
     is_constexpr: bool = False
     is_const: bool = False
+    qualifiers: str = ""
+    declarator: tuple[str, str] = ("", "")
 
     def merge(self, other: Object) -> bool:
         if not isinstance(other, Attribute):
             return False
 
         if self.name != other.name or self.type != other.type:
+            return False
+
+        if (self.qualifiers, self.declarator) != (other.qualifiers, other.declarator):
             return False
 
         if self.default_value is None:
@@ -209,12 +214,17 @@ class TypeDef(Object):
     # attributes
     value: str | Struct | Class | Union | Enum | None = None
     alignment: int | None = None
+    qualifiers: str = ""
+    declarator: tuple[str, str] = ("", "")
 
     def merge(self, other: Object) -> bool:
         if not isinstance(other, TypeDef):
             return False
 
         if self.kind != other.kind or self.name != other.name or type(self.value) is not type(other.value):
+            return False
+
+        if (self.qualifiers, self.declarator) != (other.qualifiers, other.declarator):
             return False
 
         if self.value is None:

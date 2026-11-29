@@ -1,42 +1,42 @@
-static (unnamed struct at case.cpp:1) *pointer = 0; struct {
+static struct {
     int y;
-};
-static const (unnamed struct at case.cpp:2) *const_pointer = 0; struct {
+} *pointer = 0;
+static const struct {
     int z;
-};
-static (unnamed struct at case.cpp:3) array[2]; struct {
+} *const_pointer = 0;
+static struct {
     int w;
-};
-static (unnamed struct at case.cpp:4) *pointers[3]; struct {
+} array[2];
+static struct {
     int v;
-};
-static (unnamed enum at case.cpp:5) *direction = 0; enum {
+} *pointers[3];
+static enum {
     Up,
     Down,
-};
-using Handle = (unnamed struct at case.cpp:6) *; struct {
+} *direction = 0;
+typedef struct {
     int h;
-};
+} *Handle;
 static Handle handle = 0;
 struct Holder {
-    Holder::(unnamed struct at case.cpp:10) *member; struct {
+    struct {
         int a;
-    };
-    Holder::(unnamed union at case.cpp:11) values[2]; union {
+    } *member;
+    union {
         int b; float c;
-    };
+    } values[2];
 };
 Holder holder;
 int sink();
-static (unnamed struct at case.cpp:16) (*array_pointer)[2] = 0; struct {
+static struct {
     int d;
-};
-static (unnamed struct at case.cpp:17) *__restrict restricted = 0; struct {
+} (*array_pointer)[2] = 0;
+static struct {
     int s;
-};
-(unnamed struct at case.cpp:18) &&temporary; struct {
+} *__restrict restricted = 0;
+struct {
     int r;
-};
+} &&temporary;
 struct structure;
 static structure  *opaque = 0;
 int use();

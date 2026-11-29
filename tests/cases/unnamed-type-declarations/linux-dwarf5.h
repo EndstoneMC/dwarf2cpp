@@ -8,12 +8,12 @@ static enum {
     Red,
     Green,
 } unnamed_enum = Red;
-static (unnamed struct at case.cpp:4) *pointer_to_unnamed = 0; struct {
+static struct {
     int y;
-};
-static (unnamed struct at case.cpp:5) array_of_unnamed[2]; struct {
+} *pointer_to_unnamed = 0;
+static struct {
     int z;
-};
+} array_of_unnamed[2];
 template<typename T>
 struct Box;
 template<>

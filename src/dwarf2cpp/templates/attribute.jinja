@@ -15,10 +15,11 @@
     {%- include "lambda.jinja" if obj.call_operator else "class.jinja" -%}
   {%- endwith -%}
 {%- else -%}
+  {{- obj.qualifiers -}}
   {%- with obj = obj.type -%}
     {%- include "{}.jinja".format(obj.kind) with context -%}
   {%- endwith -%}
-  {{ " " ~ obj.name }}
+  {{ " " ~ (obj.declarator | insert_name(obj.name)).lstrip() }}
 {%- endif -%}
 {{- " __attribute__((aligned({})))".format(obj.aligned) if obj.aligned -}}
 {{- " : {}".format(obj.bit_size) if obj.bit_size is not none -}}
