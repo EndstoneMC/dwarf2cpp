@@ -3,7 +3,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from typing import ClassVar
 
-from ._dwarf import AccessAttribute, VirtualityAttribute
+from ._dwarf import AccessAttribute, FunctionPattern, VirtualityAttribute
 
 
 @dataclass
@@ -258,7 +258,6 @@ class TemplateParameter:
                     TemplateParameterKind.PACK,
                     type=self.type,
                     name=self.name,
-                    parameters=self.parameters,
                 )
 
 
@@ -269,6 +268,7 @@ class Template(Object):
     parameters: list[TemplateParameter] = field(default_factory=list)
     definition: str | None = field(default=None, compare=False)
     primary: "Template | None" = field(default=None, compare=False)
+    pattern: FunctionPattern | None = field(default=None, compare=False)
 
     def merge(self, other: Object) -> bool:
         if not isinstance(other, Template):
@@ -299,24 +299,30 @@ class Template(Object):
         return True
 
 
-def fold_pack_parameters(parameters: list[Parameter], template_parameters: list[TemplateParameter]) -> list[Parameter]:
-    """parameters with the run that expands a type pack written once, as `A... args`.
+def apply_pattern(function: Function, pattern: FunctionPattern) -> None:
+    """Give a function template's primary declaration the signature its linkage name mangles.
 
-    Every parameter expanded from a pack carries the pack's name, and no other two parameters can share a name.
+    A pattern parameter ending in `...` stands for the run of parameters its pack expanded to. A type the
+    demangler spells as a function or an array keeps the specialization's declarator.
     """
-    for pack in template_parameters:
-        if pack.kind != TemplateParameterKind.PACK or not pack.name or len(pack.parameters) < 2:
-            continue
-        if any(element.kind != TemplateParameterKind.TYPE for element in pack.parameters):
-            continue
+    parameters = [p for p in function.parameters if p.kind == ParameterKind.POSITIONAL]
+    variadic = [p for p in function.parameters if p.kind == ParameterKind.VARIADIC]
+    types = [t for t in pattern.parameters if t != "..."]
+    packs = [i for i, t in enumerate(types) if t.endswith("...")]
+    if len(packs) > 1 or len(types) - len(packs) > len(parameters) or (not packs and len(types) != len(parameters)):
+        return
 
-        size = len(pack.parameters)
-        for start in range(len(parameters) - size + 1):
-            run = parameters[start : start + size]
-            if not run[0].name or any(p.name != run[0].name for p in run):
-                continue
-            if [p.type for p in run] != [(element.type, "") for element in pack.parameters]:
-                continue
-            folded = Parameter(name=run[0].name, type=f"{pack.name}...", kind=ParameterKind.POSITIONAL)
-            return [*parameters[:start], folded, *parameters[start + size :]]
-    return parameters
+    result, position = [], 0
+    for index, text in enumerate(types):
+        size = len(parameters) - len(types) + 1 if index in packs else 1
+        run = parameters[position : position + size]
+        position += size
+        if "(" in text or "[" in text:
+            result += run
+        else:
+            result.append(Parameter(name=run[0].name if run else None, type=text, kind=ParameterKind.POSITIONAL))
+    function.parameters = result + variadic
+
+    returns = pattern.return_type
+    if returns is not None and function.returns is not None and "(" not in returns and "[" not in returns:
+        function.returns = returns

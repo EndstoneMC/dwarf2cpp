@@ -21,6 +21,7 @@ from ._dwarf import (
     DWARFTypePrinter,
     DWARFUnit,
     VirtualityAttribute,
+    demangle_function_pattern,
 )
 from .models import (
     Attribute,
@@ -39,7 +40,7 @@ from .models import (
     TemplateParameterKind,
     TypeDef,
     Union,
-    fold_pack_parameters,
+    apply_pattern,
 )
 from .post_process import (
     PARAMETER_TAGS,
@@ -315,10 +316,8 @@ class Visitor:
         for lines in self._templates.values():
             for templates in lines.values():
                 for template in templates:
-                    if isinstance(template.declaration, Function):
-                        template.declaration.parameters = fold_pack_parameters(
-                            template.declaration.parameters, template.parameters
-                        )
+                    if isinstance(template.declaration, Function) and template.pattern is not None:
+                        apply_pattern(template.declaration, template.pattern)
 
         generalize.apply(self.context, self._get)
 
@@ -755,13 +754,17 @@ class Visitor:
             self._functions[key].append(function)
 
         if template_params:
+            names = [p.short_name for p in template_params]
+            pattern = None
+            if die.linkage_name and all(names):
+                pattern = demangle_function_pattern(die.linkage_name, names)
             declaration = None
             if spec is None:
                 declaration = copy.copy(function)
-                declaration.name = template_name(function.name)
+                declaration.name = pattern.base_name if pattern else template_name(function.name)
                 declaration.is_declaration = True
             function.name = specialization_name(function.name)
-            function.template = Template(name="", declaration=declaration)
+            function.template = Template(name="", declaration=declaration, pattern=pattern)
             for template_param in template_params:
                 self.visit(template_param)
                 function.template.parameters.append(self._get(template_param))
