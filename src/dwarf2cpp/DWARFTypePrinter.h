@@ -81,6 +81,45 @@ private:
     return false;
   }
 
+  static StringRef complexElementType(DieType D) {
+    std::optional<typename DieType::DWARFFormValue> EncodingV =
+        D.find(dwarf::DW_AT_encoding);
+    std::optional<typename DieType::DWARFFormValue> SizeV =
+        D.find(dwarf::DW_AT_byte_size);
+    if (D.getTag() != dwarf::DW_TAG_base_type || !EncodingV || !SizeV)
+      return StringRef();
+    std::optional<uint64_t> Encoding = EncodingV->getAsUnsignedConstant();
+    std::optional<uint64_t> Size = SizeV->getAsUnsignedConstant();
+    if (!Encoding || !Size)
+      return StringRef();
+    if (*Encoding == dwarf::DW_ATE_complex_float) {
+      switch (*Size) {
+      case 4:
+        return "_Float16";
+      case 8:
+        return "float";
+      case 16:
+        return "double";
+      case 24:
+      case 32:
+        return "long double";
+      }
+    } else if (*Encoding == dwarf::DW_ATE_lo_user &&
+               StringRef(D.getShortName()).contains("complex")) {
+      switch (*Size) {
+      case 2:
+        return "char";
+      case 4:
+        return "short";
+      case 8:
+        return "int";
+      case 16:
+        return "long long";
+      }
+    }
+    return StringRef();
+  }
+
   /// If FormValue is a valid constant Form, print into \c OS the integral value
   /// casted to the type referred to by \c Cast.
   template <typename FormValueType>
@@ -320,6 +359,11 @@ DieType DWARFTypePrinter<DieType>::appendUnqualifiedNameBefore(
   case DW_TAG_base_type:
   */
   default: {
+    if (StringRef Element = complexElementType(D); !Element.empty()) {
+      OS << "_Complex " << Element;
+      EndedWithTemplate = false;
+      break;
+    }
     const char *NamePtr = detail::toString(D.find(dwarf::DW_AT_name));
     if (!NamePtr) {
       appendTypeTagName(D.getTag());
