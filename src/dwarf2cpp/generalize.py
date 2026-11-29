@@ -21,6 +21,8 @@ Facts from Clang's source this relies on (LLVM 22):
 
 A template seen with only one distinct argument list is not generalized: nothing tells `T` from `int`.
 Where two or more instantiations leave a spot ambiguous, the spot becomes the parameter.
+
+The specializations of an alias template generalize the same way, from the types they alias.
 """
 
 import re
@@ -31,7 +33,15 @@ from dataclasses import dataclass, field
 from ._dwarf import DWARFContext, DWARFDie
 from .filters import do_insert_name
 from .models import Object
-from .post_process import CLASS_TAGS, PARAMETER_TAGS, expand_packs, printed, spelled_argument, split_template_name
+from .post_process import (
+    CLASS_TAGS,
+    PARAMETER_TAGS,
+    expand_packs,
+    printed,
+    spelled_argument,
+    split_template_name,
+    unqualified_name,
+)
 
 PARAM_KINDS = {
     "DW_TAG_template_type_parameter": "type",
@@ -375,6 +385,10 @@ class Index:
     unit_members: dict[str, list[DWARFDie]] = field(default_factory=lambda: defaultdict(list))
     # a specialization -> every DIE that defines it, or declares it for a type unit, in any unit
     dies: dict[str, list[DWARFDie]] = field(default_factory=lambda: defaultdict(list))
+    # (template name, file, line) of an alias template -> its specializations -> their DIEs
+    aliases: dict[tuple[str, str, int], dict[str, list[DWARFDie]]] = field(
+        default_factory=lambda: defaultdict(lambda: defaultdict(list))
+    )
 
     def children(self, die: DWARFDie) -> list[DWARFDie]:
         return [*die.children, *self.unit_members.get(printed(die), [])]
@@ -393,6 +407,8 @@ def index_object(context: DWARFContext) -> Index:
                 index.dies[text].append(child)
             elif child.tag in CLASS_TAGS and not child.find("DW_AT_declaration"):
                 add_instance(die, child)
+            elif child.tag == "DW_TAG_template_alias":
+                add_specialization(index.aliases, child)
             elif child.tag == "DW_TAG_subprogram" and (specification := child.find("DW_AT_specification")):
                 if linkage_name := specification.as_referenced_die().linkage_name:
                     index.parameter_names[linkage_name] = [p.short_name or "" for p in explicit_parameters(child)]
@@ -413,13 +429,21 @@ def index_object(context: DWARFContext) -> Index:
             instance = Instance(die, text, split[0], reader.read(die).args[1:])
             index.templates[(split[0], die.decl_file or "")][pattern_lines(die) or (die.decl_line,)].append(instance)
 
+    def add_specialization(table: dict[tuple[str, str, int], dict[str, list[DWARFDie]]], die: DWARFDie) -> None:
+        text = unqualified_name(die)
+        if any(c.tag in PARAMETER_TAGS for c in die.children) and (split := split_template_name(text)):
+            table[(split[0], die.decl_file or "", die.decl_line or 0)][text].append(die)
+
     for unit in [*context.info_section_units, *context.types_section_units]:
         visit(unit.unit_die)
     return index
 
 
 class ClassTemplate:
-    """The instantiations of one pattern of a class template, and the definition they share."""
+    """The instantiations of one pattern of a class template, and the definition they share.
+
+    The specializations of an alias template use it too, for its parameters and declarators.
+    """
 
     def __init__(self, instances: list[Instance], primary: bool, index: Index):
         self.instances = instances
@@ -675,6 +699,15 @@ class ClassTemplate:
         if indices == list(range(len(indices))) and all(len(p.values) == len(indices) for p in generalizer.params):
             return generalizer
         return Generalizer([Param(p.name, p.kind, [p.values[i] for i in indices]) for p in generalizer.params])
+
+    def alias(self) -> str | None:
+        """The alias template the specializations share, or None when their targets do not generalize."""
+        if self.params is None:
+            return None
+        target = Generalizer(self.params).term([self.reader.read(TermReader.type_of(i.die)) for i in self.instances])
+        if target is None:
+            return None
+        return f"{self.template_header(self.params)}\nusing {self.short_name} = {self.render(target)}"
 
     def instantiation(self, instance: Instance) -> str:
         """The explicit instantiation of instance, or for an implicit one the declaration that keeps it on record."""
@@ -945,6 +978,8 @@ def apply(context: DWARFContext, get: Callable[[DWARFDie], Object | None]) -> No
 
     get returns the visitor's object for a DIE. The definition goes to the primary template declaration of
     the specialization with the lowest line, and every object of every specialization it covers is hidden.
+
+    The first specialization of an alias template takes the generalized alias, and the others are hidden.
     """
     index = index_object(context)
     for _, instances, text in rebuild(index):
@@ -960,6 +995,25 @@ def apply(context: DWARFContext, get: Callable[[DWARFDie], Object | None]) -> No
             other = obj.template.primary
             if other is not None and other is not primary and other.definition is None:
                 other.is_implicit = True
+
+    for specializations in index.aliases.values():
+        template = specialization_template(specializations, index)
+        if template is None or (text := template.alias()) is None:
+            continue
+        first, *others = specializations.values()
+        for obj in filter(None, map(get, first)):
+            if obj.template is not None:
+                obj.template.definition = text
+        for obj in filter(None, map(get, (d for dies in others for d in dies))):
+            obj.is_implicit = True
+
+
+def specialization_template(specializations: dict[str, list[DWARFDie]], index: Index) -> ClassTemplate | None:
+    """The alias template behind two or more specializations; one tells nothing of its parameters."""
+    if len(specializations) < 2:
+        return None
+    instances = [Instance(dies[0], text, split_template_name(text)[0], ()) for text, dies in specializations.items()]
+    return ClassTemplate(instances, True, index)
 
 
 def is_explicit(instance: Instance) -> bool:
