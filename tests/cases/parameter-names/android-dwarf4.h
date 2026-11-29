@@ -1,0 +1,63 @@
+// ---- case.cpp
+int sink(int);
+int ext(int);
+struct S {
+    S(int, int);
+    ~S();
+    void set(int defName);
+    static int sf(int a, int b);
+    int inl(int q);
+    void unnamedDef(int);
+    int unused(int u1, int, int u3);
+    int variadic(int n, ...);
+    int varInline(int, ...);
+};
+template<typename... A>
+int pack<int, double, char>(int args, double args, char args);
+struct B1 {
+    virtual int f(int a);
+};
+struct B2 {
+    virtual int g(int b);
+};
+struct D : B1, B2 {
+    virtual int g(int c);
+};
+struct VB {
+    int v;
+};
+struct VD : virtual VB {
+    VD(int);
+};
+int cfun(int cx);
+namespace {
+struct Impl {
+    int run(int caseRun);
+};
+} // namespace anonymous
+int use(int k);
+// ---- defs.cpp
+int sink(int);
+int hfree(int defFree);
+int hc(int defC);
+H::H(int defW);
+H::~H();
+void H::m(int defM);
+int H::sm(int defS);
+namespace {
+struct Impl {
+    int run(int caseRun);
+    int walk(int defsWalk);
+};
+} // namespace anonymous
+int useDefs(int q);
+// ---- header.h
+int hfree(int defFree);
+int hc(int defC);
+struct H {
+    H(int);
+    ~H();
+    void m(int defM);
+    int im(int);
+    static int sm(int defS);
+};
