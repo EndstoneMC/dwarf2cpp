@@ -1,22 +1,22 @@
-struct Misaligned {
+struct __attribute__((packed)) Misaligned {
     char c;
     int i;
 };
-struct Short {
+struct __attribute__((packed)) Short {
     int i;
     char c;
 };
-struct alignas(4) PackedAligned {
+struct __attribute__((packed)) alignas(4) PackedAligned {
     char c;
     short s;
     char d;
 };
-struct Bits {
+struct __attribute__((packed)) Bits {
     unsigned char a : 6;
     unsigned char b : 6;
     char tail;
 };
-struct alignas(1) Pragma1 {
+struct __attribute__((packed)) alignas(1) Pragma1 {
     char c;
     double d;
 };
@@ -33,7 +33,7 @@ struct Unaffected {
     char a[4];
     int i;
 };
-union PackedUnion {
+union __attribute__((packed)) PackedUnion {
     char c[5];
     int i;
 };

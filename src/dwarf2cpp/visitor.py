@@ -55,6 +55,7 @@ from .post_process import (
 logger = logging.getLogger("dwarf2cpp")
 
 DW_ATE_BOOLEAN = 0x02
+DW_ATE_COMPLEX_FLOAT = 0x03
 DW_ATE_FLOAT = 0x04
 DW_ATE_SIGNED = 0x05
 DW_ATE_SIGNED_CHAR = 0x06
@@ -207,6 +208,51 @@ def unnamed_bitfields(record: DWARFDie, pointer_size: int) -> dict[int, tuple[DW
         end = max(end, field_end) if end is not None and field_end is not None else field_end
 
     return padding
+
+
+def align_to(value: int, alignment: int) -> int:
+    return (value + alignment - 1) // alignment * alignment
+
+
+def record_layout(
+    record: DWARFDie, alignment: Callable[[DWARFDie], int | None], pointer_size: int
+) -> tuple[int | None, bool]:
+    if (size := record.find("DW_AT_byte_size")) is None:
+        return None, False
+
+    natural, misplaced, unexplained, end = 1, False, False, 0
+    for child in record.children:
+        if child.tag not in {"DW_TAG_member", "DW_TAG_inheritance"}:
+            continue
+
+        ty = child.find("DW_AT_type").as_referenced_die()
+        if (bit_offset := child.find("DW_AT_data_bit_offset")) is not None:
+            offset, width = bit_offset.as_constant(), child.find("DW_AT_bit_size").as_constant()
+            unit = 8 * (byte_size(bitfield_storage(ty)) or 0)
+            natural = max(natural, unit // 8)
+            misplaced = misplaced or width <= unit and offset % unit + width > unit
+            end = max(end, (offset + width + 7) // 8)
+            continue
+
+        if (location := child.find("DW_AT_data_member_location")) is None:
+            continue
+
+        required = child.find("DW_AT_alignment")
+        required = required.as_constant() if required is not None else None
+        field_alignment = required or alignment(ty) or 1
+        natural = max(natural, field_alignment)
+        if child.find("DW_AT_virtuality") is not None:
+            continue
+
+        offset = location.as_constant()
+        misplaced = misplaced or offset % field_alignment != 0
+        unexplained = unexplained or offset > align_to(end, required or 1)
+        end = max(end, offset + (type_size(ty, pointer_size) or 0))
+
+    misplaced = misplaced or size.as_constant() % natural != 0
+    aligned = record.find("DW_AT_alignment")
+    pragma_pack = unexplained and aligned is not None and aligned.as_constant() > 1
+    return natural, misplaced and not pragma_pack
 
 
 def is_signed_enum(die: DWARFDie) -> bool:
@@ -426,6 +472,7 @@ class Visitor:
         self._functions: dict[str | tuple[int, str], list[Function]] = defaultdict(list)
         self._templates: dict[str | int, dict[int, list[Template]]] = defaultdict(lambda: defaultdict(list))
         self._types = {}
+        self._layouts = {}
         self.type_names = TypeNames()
 
     @property
@@ -1254,6 +1301,7 @@ class Visitor:
             struct: Class | Struct | Union = self._get(definition)
         else:
             struct = ty(name=die.short_name, is_closure=is_closure(die))
+            struct.is_packed = self._record_layout(die)[1]
 
         access = AccessAttribute.PRIVATE if isinstance(struct, Class) else AccessAttribute.PUBLIC
 
@@ -1383,6 +1431,7 @@ class Visitor:
             declaration.bases = []
             declaration.members = {}
             declaration.alignment = None
+            declaration.is_packed = False
             declaration.is_declaration = True
 
             struct.template = Template(name="", declaration=declaration)
@@ -1408,6 +1457,35 @@ class Visitor:
                 prefix = "&" if ty.tag == "DW_TAG_reference_type" else ""
                 closure.captures.append(f"/* {self._resolve_type(ty)} */ {prefix}{field.short_name}")
         closure.call_operator = call
+
+    def _alignment(self, die: DWARFDie) -> int | None:
+        die = die.resolve_type_unit_reference()
+        if (alignment := die.find("DW_AT_alignment")) is not None:
+            return alignment.as_constant()
+
+        match die.tag:
+            case "DW_TAG_base_type":
+                size = byte_size(die)
+                return size // 2 if encoding(die) == DW_ATE_COMPLEX_FLOAT else size
+            case (
+                "DW_TAG_pointer_type"
+                | "DW_TAG_reference_type"
+                | "DW_TAG_rvalue_reference_type"
+                | "DW_TAG_ptr_to_member_type"
+            ):
+                return self.context.cu_addr_size
+            case "DW_TAG_class_type" | "DW_TAG_structure_type" | "DW_TAG_union_type":
+                natural, packed = self._record_layout(die)
+                return 1 if packed else natural
+
+        ty = die.find("DW_AT_type")
+        return self._alignment(ty.as_referenced_die()) if ty is not None else None
+
+    def _record_layout(self, die: DWARFDie) -> tuple[int | None, bool]:
+        key = (die.unit.is_type_unit, die.offset)
+        if key not in self._layouts:
+            self._layouts[key] = record_layout(die, self._alignment, self.context.cu_addr_size)
+        return self._layouts[key]
 
     def _constant(self, value: DWARFFormValue, ty: DWARFDie) -> int | str:
         base = base_type(ty)

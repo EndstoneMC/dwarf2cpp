@@ -7,7 +7,7 @@ struct AlignedMember {
     char c;
     alignas(16) int y;
 };
-struct Packed {
+struct __attribute__((packed)) Packed {
     char c;
     int i;
 };
