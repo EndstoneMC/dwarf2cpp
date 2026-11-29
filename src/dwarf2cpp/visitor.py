@@ -616,6 +616,7 @@ class Visitor:
 
         self.visit_typedef(die)
         if typedef := self._get(die):
+            typedef.name = unqualified_name(die)
             typedef.template = Template(name="")
             for template_param in template_params:
                 self.visit(template_param)

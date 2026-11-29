@@ -6,17 +6,17 @@ extern template struct Box<int>;
 extern template struct Box<float>;
 extern template struct Box<int *>;
 template<typename T>
-using Boxed = Box<int>; 
+using Boxed<int> = Box<int>; 
 template<typename T>
-using Boxed = Box<float>;
+using Boxed<float> = Box<float>;
 template<typename T>
-using Array = char[4];
+using Array<char> = char[4];
 Boxed<int> boxed_int;
 Boxed<float> boxed_float;
 Array<char> chars;
 struct Registry {
     template<typename T>
-    using Entry = Box<int *>;
+    using Entry<int> = Box<int *>;
     Entry<int> first;
 };
 Registry registry;
