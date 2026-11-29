@@ -428,6 +428,7 @@ class Visitor:
                 name=name,
                 returns=declaration.returns,
                 is_const=declaration.is_const,
+                is_volatile=declaration.is_volatile,
                 ref_qualifier=declaration.ref_qualifier,
                 is_hidden=is_hidden,
             )
@@ -543,18 +544,21 @@ class Visitor:
                     is_first_param = not first_param_seen
                     first_param_seen = True
                     if child.find("DW_AT_artificial"):
-                        # this is likely to be the `this` pointer, check for constness
+                        # this is likely to be the `this` pointer, check for cv-qualifiers
                         if is_first_param and is_member_function:
                             function.is_static = False
                             t = child.find("DW_AT_type").as_referenced_die().resolve_type_unit_reference()
                             # --- check 1: it should be a pointer_type for the `this` pointer
                             if t is None or t.tag != "DW_TAG_pointer_type":
                                 continue
-                            # --- check 2: it should also include a const qualifier, i.e., it should be const_type
+                            # --- check 2: the cv-qualifiers of the pointee are those of the function
                             t = t.find("DW_AT_type").as_referenced_die().resolve_type_unit_reference()
-                            if t is None or t.tag != "DW_TAG_const_type":
-                                continue
-                            function.is_const = True
+                            while t is not None and t.tag in {"DW_TAG_const_type", "DW_TAG_volatile_type"}:
+                                if t.tag == "DW_TAG_const_type":
+                                    function.is_const = True
+                                else:
+                                    function.is_volatile = True
+                                t = t.find("DW_AT_type").as_referenced_die().resolve_type_unit_reference()
 
                         # always ignore compiler-generated implicit parameters (e.g., this pointer / vtt)
                         continue

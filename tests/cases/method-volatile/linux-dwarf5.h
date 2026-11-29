@@ -1,8 +1,8 @@
 struct Register {
-    int read();
-    int read_const() const;
-    void write(int value);
-    void write_lvalue(int value) &;
+    int read() volatile;
+    int read_const() const volatile;
+    void write(int value) volatile;
+    void write_lvalue(int value) volatile &;
     int peek() const;
     void poke(int value);
     int raw;

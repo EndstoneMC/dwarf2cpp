@@ -99,6 +99,7 @@ class Function(Object):
     is_inline: bool = False
     is_static: bool = False
     is_const: bool = False
+    is_volatile: bool = False
     ref_qualifier: str | None = None
     virtuality: VirtualityAttribute | None = None
 
@@ -122,6 +123,7 @@ class Function(Object):
         self.is_inline = self.is_inline or other.is_inline
         self.is_static = self.is_static or other.is_static
         self.is_const = self.is_const or other.is_const
+        self.is_volatile = self.is_volatile or other.is_volatile
         self.ref_qualifier = self.ref_qualifier or other.ref_qualifier
         self.virtuality = self.virtuality or other.virtuality
         return True

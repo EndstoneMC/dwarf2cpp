@@ -3,7 +3,7 @@ struct S {
     void f(int);
     void g() const;
     void h() &&;
-    void v();
+    void v() volatile;
 };
 struct Declarators {
     void (*fp)(int, ...);

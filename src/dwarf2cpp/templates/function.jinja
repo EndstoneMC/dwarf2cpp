@@ -22,6 +22,7 @@
 {%- endfor -%}
 )
 {{- " const" if obj.is_const -}}
+{{- " volatile" if obj.is_volatile -}}
 {{- " " ~ obj.ref_qualifier if obj.ref_qualifier -}}
 {{- " = 0" if obj.virtuality and obj.virtuality.name == "PURE_VIRTUAL" -}}
 {{- " = delete" if obj.is_deleted -}}
