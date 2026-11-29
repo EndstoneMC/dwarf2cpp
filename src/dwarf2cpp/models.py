@@ -61,6 +61,7 @@ class Attribute(Object):
     alignment: int | None = None
     bit_size: int | None = None
     padding: list[str] = field(default_factory=list)
+    no_unique_address: bool = False
     is_static: bool = False
     is_thread_local: bool = False
     is_inline: bool = False
@@ -79,6 +80,7 @@ class Attribute(Object):
         self.alignment = self.alignment or other.alignment
         self.bit_size = self.bit_size or other.bit_size
         self.padding = self.padding or other.padding
+        self.no_unique_address = self.no_unique_address or other.no_unique_address
         self.is_static = self.is_static or other.is_static
         self.is_thread_local = self.is_thread_local or other.is_thread_local
         self.is_inline = self.is_inline or other.is_inline

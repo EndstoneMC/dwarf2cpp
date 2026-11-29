@@ -1,5 +1,6 @@
 {{- "template<>\n" if obj.template -}}
 {%- for unnamed in obj.padding -%}{{ unnamed }}; {% endfor -%}
+{{- "[[no_unique_address]] " if obj.no_unique_address -}}
 {{- "static " if obj.is_static -}}
 {{- "thread_local " if obj.is_thread_local -}}
 {{- "inline " if obj.is_inline -}}

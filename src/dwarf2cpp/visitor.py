@@ -208,6 +208,59 @@ def unnamed_bitfields(record: DWARFDie, pointer_size: int) -> dict[int, tuple[DW
     return padding
 
 
+def is_empty(die: DWARFDie, pointer_size: int) -> bool:
+    record = base_type(die).resolve_type_unit_reference()
+    if record.tag not in {"DW_TAG_class_type", "DW_TAG_structure_type"} or record.find("DW_AT_byte_size") is None:
+        return False
+
+    members = set()
+    for child in record.children:
+        if child.tag == "DW_TAG_member" and (
+            child.find("DW_AT_data_member_location") is not None or child.find("DW_AT_data_bit_offset") is not None
+        ):
+            if not is_empty(child.find("DW_AT_type").as_referenced_die(), pointer_size):
+                return False
+            members.add(child.offset)
+        if child.tag == "DW_TAG_inheritance" and (
+            child.find("DW_AT_virtuality") is not None
+            or not is_empty(child.find("DW_AT_type").as_referenced_die(), pointer_size)
+        ):
+            return False
+    return members <= no_unique_address(record, pointer_size)
+
+
+def no_unique_address(record: DWARFDie, pointer_size: int) -> set[int]:
+    overlapping = set()
+    if record.tag == "DW_TAG_union_type":
+        return overlapping
+
+    placed = []
+    for child in record.children:
+        if child.tag != "DW_TAG_member":
+            continue
+
+        ty = child.find("DW_AT_type").as_referenced_die()
+        if (bit_offset := child.find("DW_AT_data_bit_offset")) is not None:
+            start = bit_offset.as_unsigned_constant()
+        elif (location := child.find("DW_AT_data_member_location")) is not None:
+            start = 8 * location.as_unsigned_constant()
+        else:
+            continue
+
+        empty = is_empty(ty, pointer_size)
+        for member, end, member_empty in placed:
+            if start >= end:
+                continue
+            if empty:
+                overlapping.add(child.offset)
+            if member_empty or not empty:
+                overlapping.add(member)
+        if bit_offset is None and (size := type_size(ty, pointer_size)) is not None:
+            placed.append((child.offset, start + 8 * size, empty))
+
+    return overlapping
+
+
 def align_to(value: int, alignment: int) -> int:
     return (value + alignment - 1) // alignment * alignment
 
@@ -1475,6 +1528,7 @@ class Visitor:
         self._set(die, struct)
 
         padding = unnamed_bitfields(die, self.context.cu_addr_size)
+        overlapping = no_unique_address(die, self.context.cu_addr_size)
         template_params = []
         linkage_names = set()
         for child in die.children:
@@ -1498,6 +1552,9 @@ class Visitor:
                 if child.offset in padding:
                     storage, widths = padding[child.offset]
                     member.padding = [f"{self._resolve_type(storage)} : {width}" for width in widths]
+
+                if child.offset in overlapping:
+                    member.no_unique_address = True
 
                 if child.tag in {"DW_TAG_member", "DW_TAG_variable"} and child.find("DW_AT_external"):
                     member.is_static = True

@@ -69,6 +69,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Read member offsets, byte sizes and array counts of 128 and more as unsigned, which printed false unnamed bitfields, a false `packed` and negative array sizes
 - Printed `_Complex` types with their element type, such as `_Complex double`, instead of as `complex`
 - Declared the classes, unions and enums that no unit defines before their first use in each file, and printed a class known only from its declaration with the members its call sites name
+- Printed `[[no_unique_address]]` on members that share storage with another member, which printed records larger than in the binary
 
 ## [0.1.0] - 2026-05-16
 

@@ -9,24 +9,24 @@ struct Tail {
 };
 Tail::Tail();
 struct EmptyFirst {
-    Empty empty;
+    [[no_unique_address]] Empty empty;
     int value;
 };
 struct EmptyLast {
     int value;
-    Empty empty;
+    [[no_unique_address]] Empty empty;
 };
 struct TwoEmpty {
-    Empty empty;
-    Other other;
+    [[no_unique_address]] Empty empty;
+    [[no_unique_address]] Other other;
 };
 struct SameEmpty {
-    Empty first;
-    Empty second;
+    [[no_unique_address]] Empty first;
+    [[no_unique_address]] Empty second;
     int value;
 };
 struct TailReuse {
-    Tail tail;
+    [[no_unique_address]] Tail tail;
     char after;
 };
 struct Plain {
@@ -35,7 +35,7 @@ struct Plain {
 };
 struct Nested {
     int value;
-    TwoEmpty pair;
+    [[no_unique_address]] TwoEmpty pair;
 };
 EmptyFirst empty_first;
 EmptyLast empty_last;

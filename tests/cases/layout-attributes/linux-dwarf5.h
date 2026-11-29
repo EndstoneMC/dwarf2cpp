@@ -12,7 +12,7 @@ struct __attribute__((packed)) Packed {
     int i;
 };
 struct NoUniqueAddress {
-    Empty empty;
+    [[no_unique_address]] Empty empty;
     int value;
 };
 class Access {
