@@ -796,6 +796,9 @@ class Visitor:
         if enum.base == implicit_enum_base(enum):
             enum.base = None
 
+        if definition == die and die.short_name:
+            self.type_names.record_enumerators(die, enum.values)
+
         self._set(die, enum)
 
     def visit_union_type(self, die: DWARFDie) -> None:

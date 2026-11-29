@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   (`Py_LIMITED_API`) so a single `cp312-abi3` wheel covers Python 3.12+
 - Omitted an enumerator's value when it follows from the one before
 - Joined a declarator's name without a space after `*` and `&`, as LLVM's type printer does
+- Printed an enum template argument as its enumerator, such as `Paint<Red>`, instead of Clang's cast form `Paint<(Color)0>`
 
 ### Removed
 - Dropped Python 3.10 and 3.11 support (nanobind's stable ABI requires 3.12+)

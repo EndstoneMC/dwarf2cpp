@@ -177,14 +177,17 @@ class TypeNames:
     def __init__(self) -> None:
         self.without_defaults: dict[str, str] = {}
         self.inline_namespaces: dict[str, str] = {}
+        self.enumerators: dict[str, dict[int, str]] = {}
         self._heads: set[str] = set()
         self._seen: set[tuple[bool, int]] = set()
         self._shortened: dict[str, str] = {}
         self._inline_pattern: re.Pattern | None = None
+        self._enumerator_pattern: re.Pattern | None = None
 
     def cleanup(self, text: str) -> str:
         """text, a type name or a whole header, with every name shortened as far as the DWARF proves equivalent."""
         text = self.drop_defaults(text)
+        text = self.name_enumerators(text)
         text = self.drop_inline_namespaces(text)
         for pattern, replacement in ALIASES:
             text = pattern.sub(replacement, text)
@@ -275,6 +278,26 @@ class TypeNames:
         if key not in self._shortened:
             self._shortened[key] = self.drop_defaults(self.without_defaults[key])
         return self._shortened[key]
+
+    def record_enumerators(self, die: DWARFDie, values: list[tuple[str, int]]) -> None:
+        """Map each value of the enum to its first enumerator, qualified as Clang qualifies it."""
+        enum = printed(die)
+        scope = enum if die.find("DW_AT_enum_class") is not None else enum.rpartition("::")[0]
+        names = self.enumerators.setdefault(enum, {})
+        for name, value in values:
+            names.setdefault(value, f"{scope}::{name}" if scope else name)
+        self._enumerator_pattern = None
+
+    def name_enumerators(self, text: str) -> str:
+        """text with every cast form `(E)N` of a recorded enum E replaced by E's enumerator of value N."""
+        if not self.enumerators:
+            return text
+        if self._enumerator_pattern is None:
+            names = sorted(self.enumerators, key=len, reverse=True)
+            self._enumerator_pattern = re.compile(r"\((" + "|".join(map(re.escape, names)) + r")\)(-?\d+)")
+        return self._enumerator_pattern.sub(
+            lambda match: self.enumerators[match.group(1)].get(int(match.group(2)), match.group()), text
+        )
 
     def drop_inline_namespaces(self, text: str) -> str:
         if not self.inline_namespaces:

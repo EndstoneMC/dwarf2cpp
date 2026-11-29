@@ -21,19 +21,19 @@ template<Color C>
 struct Paint {
     int value;
 };
-extern template struct Paint<(Color)0>;
-extern template struct Paint<(Color)2>;
-extern template struct Paint<(Color)1>;
+extern template struct Paint<Red>;
+extern template struct Paint<Blue>;
+extern template struct Paint<Green>;
 template<Mode M>
 struct Switch; 
 template<>
-struct Switch<(Mode)1> {
+struct Switch<Mode::On> {
     int value;
 };
 template<Signed S>
 struct Level; 
 template<>
-struct Level<(Signed)-1> {
+struct Level<Below> {
     int value;
 };
 template<Sparse S>
@@ -42,11 +42,11 @@ template<>
 struct Slot<(Sparse)2> {
     int value;
 };
-Paint<(Color)0> red;
-Paint<(Color)2> blue;
-Switch<(Mode)1> on;
-Level<(Signed)-1> below;
+Paint<Red> red;
+Paint<Blue> blue;
+Switch<Mode::On> on;
+Level<Below> below;
 Slot<(Sparse)2> gap;
 } // namespace ns
-ns::Paint<(ns::Color)1> green;
-ns::Paint<(ns::Color)0> crimson;
+ns::Paint<ns::Green> green;
+ns::Paint<ns::Red> crimson;

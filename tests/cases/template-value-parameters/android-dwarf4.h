@@ -19,14 +19,14 @@ struct Method<&Widget::get> {
     int x;
 };
 Method<&Widget::get> on_get;
-template<bool B = true, char C = 'a', Mode M = (Mode)1, short S = (short)-1, unsigned long U = 18446744073709551615UL>
+template<bool B = true, char C = 'a', Mode M = Mode::on, short S = (short)-1, unsigned long U = 18446744073709551615UL>
 struct Values {
     int x;
 };
 extern template struct Values<>;
-extern template struct Values<false, 'z', (Mode)0, (short)2, 3UL>;
+extern template struct Values<false, 'z', Mode::off, (short)2, 3UL>;
 Values<> defaults;
-Values<false, 'z', (Mode)0, (short)2, 3UL> chosen;
+Values<false, 'z', Mode::off, (short)2, 3UL> chosen;
 template<int N>
 int scaled; 
 template<>

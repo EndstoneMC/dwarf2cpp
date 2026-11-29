@@ -39,12 +39,12 @@ enum qualifier {
     packed_highp,
     defaultp = 0,
 };
-template<int L, typename T, qualifier Q = (qualifier)0>
+template<int L, typename T, qualifier Q = packed_highp>
 struct vec {
     T v[L];
 };
-extern template struct vec<2, int, (qualifier)0>;
-extern template struct vec<3, float, (qualifier)0>;
+extern template struct vec<2, int, packed_highp>;
+extern template struct vec<3, float, packed_highp>;
 struct Bounds {
     vec3 min;
     vec3 max;
