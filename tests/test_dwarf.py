@@ -44,21 +44,6 @@ def test_array_count(case: dict[str, DWARFDie], value: int) -> None:
     assert subrange.find("DW_AT_count").as_unsigned_constant() == value
 
 
-@pytest.mark.parametrize("value", VALUES)
-def test_type_size(case: dict[str, DWARFDie], value: int) -> None:
-    assert case[f"Size{value}"].get_type_size(8) == value
-    assert case[f"Size{value}::data"].get_type_size(8) == value
-    assert case[f"size_{value}"].find("DW_AT_type").as_referenced_die().get_type_size(4) == 4
-
-
-def test_type_size_of_a_record_spanning_the_largest_offset(case: dict[str, DWARFDie]) -> None:
-    assert case["Offsets"].get_type_size(8) == 2**32
-
-
-def test_type_size_of_a_declaration_is_none(case: dict[str, DWARFDie]) -> None:
-    assert case["Incomplete"].get_type_size(8) is None
-
-
 def test_signed_constant_is_not_unsigned(case: dict[str, DWARFDie]) -> None:
     constant = case["Negative"].find("DW_AT_const_value")
     assert constant.as_constant() == -1

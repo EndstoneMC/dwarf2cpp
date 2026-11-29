@@ -554,16 +554,6 @@ Returns:
                  }
                  return die;
              })
-        .def("get_type_size",
-             &llvm::DWARFDie::getTypeSize,
-             nb::arg("pointer_size"),
-             R"doc(Gets the type size (in bytes) for this DIE.
-
-Args:
-    pointer_size: The pointer size of the containing CU.
-
-Returns:
-    If this is a type DIE, or this DIE contains a DW_AT_type, the size of the type, otherwise None.)doc")
         .def("__hash__", &llvm::DWARFDie::getOffset)
         .def(nb::self == nb::self);
 
