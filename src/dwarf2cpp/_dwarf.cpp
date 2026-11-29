@@ -314,6 +314,13 @@ Returns:
                  }
                  throw nb::value_error("Invalid section offset value");
              })
+        .def("as_block",
+             [](const llvm::DWARFFormValue &self) -> nb::bytes {
+                 if (auto block = self.getAsBlock(); block) {
+                     return nb::bytes(block->data(), block->size());
+                 }
+                 throw nb::value_error("Invalid block value");
+             })
         .def("as_constant", [](const llvm::DWARFFormValue &self) -> nb::int_ {
             if (auto s = self.getAsSignedConstant(); s) {
                 return nb::int_(s.value());
