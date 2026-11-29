@@ -32,14 +32,14 @@ Handle::Handle(int *value);
 Handle::Handle(Handle &&other);
 Handle::~Handle();
 template<typename T>
-struct Box; 
+struct Box;
 template<>
 struct Box<int> {
     Box(const Box<int> &) = default;
     int value;
     Box(int value);
     template<typename U>
-    Box(Box<int> &other); 
+    Box(Box<int> &other);
     template<>
     Box<int>(Box<int> &other);
 };

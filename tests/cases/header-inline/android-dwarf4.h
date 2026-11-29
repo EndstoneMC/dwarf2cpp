@@ -12,7 +12,7 @@ namespace {
 int hidden(int x);
 } // namespace anonymous
 template<typename T>
-T identity(T t); 
+T identity(T t);
 template<>
 int identity<int>(int t);
 struct Widget {
@@ -25,7 +25,7 @@ inline Widget::Widget(int v);
 inline int Widget::get() const;
 inline int Widget::make(int x);
 template<typename T>
-struct Box; 
+struct Box;
 template<>
 struct Box<int> {
     int get() const;

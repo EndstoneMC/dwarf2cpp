@@ -15,9 +15,9 @@ extern template struct Array<Box<int>, 2>;
 Array<char, 4> chars;
 Array<Box<int>, 2> boxes;
 template<typename T>
-int size_of; 
+int size_of;
 template<>
-int size_of<Box<int> >; 
+int size_of<Box<int> >;
 template<>
 int size_of<char>;
 int use();

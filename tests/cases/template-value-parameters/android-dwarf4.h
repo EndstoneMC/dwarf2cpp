@@ -6,14 +6,14 @@ struct Widget {
     int get();
 };
 template<void (*F)()>
-struct Callback; 
+struct Callback;
 template<>
 struct Callback<&callback> {
     int x;
 };
 Callback<&callback> on_callback;
 template<int (Widget::*F)()>
-struct Method; 
+struct Method;
 template<>
 struct Method<&Widget::get> {
     int x;
@@ -28,9 +28,9 @@ extern template struct Values<false, 'z', Mode::off, (short)2, 3UL>;
 Values<> defaults;
 Values<false, 'z', Mode::off, (short)2, 3UL> chosen;
 template<int N>
-int scaled; 
+int scaled;
 template<>
-int scaled<4>; 
+int scaled<4>;
 template<>
 int scaled<5>;
 int use();
@@ -43,7 +43,7 @@ extern template struct Ints<1, 2, 3>;
 Ints<> no_ints;
 Ints<1, 2, 3> ints;
 template<typename... Ts>
-struct Templates; 
+struct Templates;
 template<>
 struct Templates<> {
     int x;

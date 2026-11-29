@@ -24,7 +24,7 @@ int use(int i);
 Table<int> table;
 // ---- table.h
 template<typename T>
-struct Table; 
+struct Table;
 template<>
 struct Table<int> {
     static constexpr float load = 0.875;

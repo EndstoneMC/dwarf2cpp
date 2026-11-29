@@ -25,19 +25,19 @@ extern template struct Paint<Red>;
 extern template struct Paint<Blue>;
 extern template struct Paint<Green>;
 template<Mode M>
-struct Switch; 
+struct Switch;
 template<>
 struct Switch<Mode::On> {
     int value;
 };
 template<Signed S>
-struct Level; 
+struct Level;
 template<>
 struct Level<Below> {
     int value;
 };
 template<Sparse S>
-struct Slot; 
+struct Slot;
 template<>
 struct Slot<(Sparse)2> {
     int value;

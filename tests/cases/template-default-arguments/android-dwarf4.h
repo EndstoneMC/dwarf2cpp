@@ -8,7 +8,7 @@ extern template struct allocator<int>;
 extern template struct allocator<vector<int> >;
 extern template struct allocator<float>;
 template<typename C, typename Traits = char_traits<char>, typename Alloc = allocator<char>>
-struct basic_string; 
+struct basic_string;
 template<>
 struct basic_string<char, char_traits<char>, allocator<char> > {
     char *data;
@@ -52,7 +52,7 @@ struct Bounds {
 } // namespace glm
 namespace Bedrock {
 template<typename T, typename E = std::error_code>
-struct Result; 
+struct Result;
 template<>
 struct Result<int, std::error_code> {
     int value;
@@ -71,11 +71,11 @@ extern template struct Buffer<char, 8>;
 extern template struct Buffer<int, 8>;
 extern template struct Buffer<int, 4>;
 template<typename T>
-struct Outer; 
+struct Outer;
 template<>
 struct Outer<int> {
     template<typename U, typename V = float>
-    struct Inner; 
+    struct Inner;
     template<>
     struct Inner<float, float> {
         float u;

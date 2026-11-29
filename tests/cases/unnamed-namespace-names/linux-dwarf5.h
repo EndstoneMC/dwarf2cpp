@@ -19,7 +19,7 @@ using namespace Inner;
 namespace alias = Inner;
 using ::Hidden;
 template<typename T>
-struct Box; 
+struct Box;
 template<>
 struct Box<Hidden> {
     Hidden value;
@@ -28,7 +28,7 @@ struct Derived : Hidden {
     int extra;
 };
 template<typename T>
-int pick(T t); 
+int pick(T t);
 template<>
 int pick<Hidden>(Hidden t);
 static Hidden global_hidden;

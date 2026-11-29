@@ -3,7 +3,7 @@ int foo(int value);
 } // namespace foo
 namespace Box {
 template<typename T>
-T Box(T value); 
+T Box(T value);
 template<>
 int Box<int>(int value);
 } // namespace Box

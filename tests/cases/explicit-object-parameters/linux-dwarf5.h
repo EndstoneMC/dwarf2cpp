@@ -4,7 +4,7 @@ struct S {
     int get(this const S &self, int a);
     int byval(this S self);
     template<typename Self>
-    int deduced(this Self &&self, int b); 
+    int deduced(this Self &&self, int b);
     template<>
     int deduced<S &>(this S &self, int b);
     int plain(int c) const;

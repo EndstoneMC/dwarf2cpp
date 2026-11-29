@@ -48,17 +48,17 @@ def render_file(env: Environment, file: dict[int, list[Object]], cleanup: Callab
     for _, objects in sorted(file.items()):
         objects = [obj for obj in objects if not obj.is_implicit]
         for i, obj in enumerate(objects):
+            if i > 0:
+                text += "\n" if obj.template or obj.kind == "template" else " "
             chain = obj.parent.chain if obj.parent else []
             text += switch_namespaces(env, opened, chain)
             opened = chain
 
-            if i > 0 and (obj.template or obj.kind == "template"):
-                text += "\n"
             declaration = cleanup(env.get_template(f"{obj.kind}.jinja").render(obj=obj))
             if obj.parent and obj.kind != "imported_declaration":
                 declaration = unqualify(declaration, cleanup(f"{obj.parent.qualified_name}::"))
             text += drop_unnamed_namespaces(declaration)
-            text += "; " if i < len(objects) - 1 else ";\n"
+            text += ";" if i < len(objects) - 1 else ";\n"
 
     return text + switch_namespaces(env, opened, [])
 

@@ -37,7 +37,7 @@ Pair<char, long> b;
 Pair<int, int> c;
 Pair<char, char> d;
 template<typename T>
-struct Tagged; 
+struct Tagged;
 template<>
 struct Tagged<int> {
     enum Kind {
@@ -46,7 +46,7 @@ struct Tagged<int> {
     };
     Tagged<int>::Kind kind;
     int value;
-}; 
+};
 template<>
 struct Tagged<float> {
     enum Kind {

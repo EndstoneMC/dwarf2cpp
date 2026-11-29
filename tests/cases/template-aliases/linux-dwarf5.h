@@ -10,7 +10,7 @@ extern template struct Box<long *(*)(short)>;
 template<typename T>
 using Boxed = Box<T>;
 template<typename T>
-using Array<char> = char[4]; 
+using Array<char> = char[4];
 template<typename T, int N>
 using Array<int, 2> = int[2];
 Boxed<int> boxed_int;

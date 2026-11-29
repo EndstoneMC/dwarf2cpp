@@ -1,62 +1,62 @@
 struct Holder {
     template<typename U>
-    void assign(U value); 
+    void assign(U value);
     template<>
-    void assign<double>(double value); 
+    void assign<double>(double value);
     template<>
     void assign<int>(int value);
     template<typename U>
-    bool operator<(U other) const; 
+    bool operator<(U other) const;
     template<>
     bool operator< <int>(int other) const;
 };
 template<typename T>
-T convert(int value); 
+T convert(int value);
 template<>
-float convert<float>(int value); 
+float convert<float>(int value);
 template<>
 long convert<long>(int value);
 template<typename... A>
-int count(A ...args); 
+int count(A ...args);
 template<>
 int count<int, double>(int args, double args);
 struct Sink {
     template<typename... A>
-    void push(A ...values); 
+    void push(A ...values);
     template<>
     void push<int, char>(int values, char values);
 };
 struct Converter {
     template<typename U>
-    operator U() const; 
+    operator U() const;
     template<>
     operator int<int>() const;
 };
 template<typename T>
-void store(const T &value, T *out); 
+void store(const T &value, T *out);
 template<>
 void store<int>(const int &value, int *out);
 template<typename... A>
-int forward_all(const A &...args); 
+int forward_all(const A &...args);
 template<>
 int forward_all<int, char>(const int &args, const char &args);
 template<typename T>
-void keep(T *slot, const T *view, T (*make)(T), T (&rows)[3]); 
+void keep(T *slot, const T *view, T (*make)(T), T (&rows)[3]);
 template<>
 void keep<int>(int *const slot, const int *view, int (*make)(int), int (&rows)[3]);
 template<typename T>
-T *first(T *values); 
+T *first(T *values);
 template<>
 int *first<int>(int *values);
 struct Printer {
-    void print(auto value); 
+    void print(auto value);
     template<>
     void print<int>(int value);
 };
 template<typename T>
-int mix(T first, const auto &second, auto ...rest); 
+int mix(T first, const auto &second, auto ...rest);
 template<>
 int mix<char, double, int, long>(char first, const double &second, int rest, long rest);
-void ignore(auto); 
+void ignore(auto);
 template<>
 void ignore<int>(int);

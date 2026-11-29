@@ -20,7 +20,7 @@ void S::unnamedDef(int);
 int S::unused(int u1, int, int u3);
 int S::variadic(int n, ...);
 template<typename... A>
-int pack(A ...args); 
+int pack(A ...args);
 template<>
 int pack<int, double, char>(int args, double args, char args);
 struct B1 {
