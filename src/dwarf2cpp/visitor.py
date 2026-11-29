@@ -448,12 +448,11 @@ class Visitor:
             member.is_static = True
 
     def visit_subprogram(self, die: DWARFDie) -> None:
-        if not die.find("DW_AT_decl_file") or not die.find("DW_AT_decl_line"):
-            if not die.find("DW_AT_specification"):
-                return
-            is_hidden = True  # hide from the final output if it's a forward declaration
-        else:
-            is_hidden = False
+        spec = die.find("DW_AT_specification")
+        if spec is None and die.find("DW_AT_abstract_origin") is not None:
+            return
+
+        is_hidden = spec is not None and die.find("DW_AT_decl_file") is None and die.find("DW_AT_decl_line") is None
 
         is_member_function = die.parent.tag in {"DW_TAG_class_type", "DW_TAG_structure_type", "DW_TAG_union_type"}
 
@@ -462,7 +461,6 @@ class Visitor:
         # value is a reference to the debugging information entry representing the declaration of the type, variable
         # or function. Type, variable, or function entries with a DW_AT_specification attribute do not need to
         # duplicate information provided by the declaration entry referenced by the specification attribute.
-        spec = die.find("DW_AT_specification")
         if spec is not None:
             spec = spec.as_referenced_die()
             assert spec.tag == "DW_TAG_subprogram", "Expected DW_TAG_subprogram for DW_AT_specification attribute."

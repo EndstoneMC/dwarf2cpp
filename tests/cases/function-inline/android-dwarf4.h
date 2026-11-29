@@ -10,4 +10,6 @@ struct Counter {
     void bump();
     int value;
 };
+void Counter::reset();
+void Counter::bump();
 int use(Counter & counter, int x);

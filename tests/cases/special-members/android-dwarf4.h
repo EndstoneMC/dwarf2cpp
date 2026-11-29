@@ -20,4 +20,11 @@ struct Converting {
     Converting(const char * text, int length);
     int value;
 };
+Movable::Movable();
+Movable::Movable(int value);
+Movable::Movable(Movable && other);
+Movable & Movable::operator=(Movable && other);
+Movable::~Movable();
+Converting::Converting(int value);
+Converting::Converting(const char * text, int length);
 Defaulted defaulted;

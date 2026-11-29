@@ -41,3 +41,15 @@ class PrivateBase : Shared {
 public:
     PrivateBase();
 };
+Base::~Base();
+int Base::value(int x) const;
+void Mixin::mix();
+Derived::Derived();
+Derived::~Derived();
+void Derived::run();
+int Derived::value(int x) const;
+void Derived::mix();
+Left::~Left();
+Right::~Right();
+Diamond::Diamond();
+PrivateBase::PrivateBase();

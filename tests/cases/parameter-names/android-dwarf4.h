@@ -12,6 +12,13 @@ struct S {
     int variadic(int n, ...);
     int varInline(int n, ...);
 };
+S::S(int w, int h);
+S::~S();
+void S::set(int defName);
+int S::sf(int a, int b);
+void S::unnamedDef(int);
+int S::unused(int u1, int, int u3);
+int S::variadic(int n, ...);
 template<typename... A>
 int pack(A... args); 
 template<>
@@ -25,18 +32,23 @@ struct B2 {
 struct D : B1, B2 {
     virtual int g(int c);
 };
+int B1::f(int a);
+int B2::g(int b);
+int D::g(int c);
 struct VB {
     int v;
 };
 struct VD : virtual VB {
     VD(int q);
 };
+VD::VD(int q);
 int cfun(int cx);
 namespace {
 struct Impl {
     int run(int caseRun);
 };
 } // namespace anonymous
+int (anonymous namespace)::Impl::run(int caseRun);
 int use(int k);
 // ---- defs.cpp
 int sink(int);
@@ -52,6 +64,7 @@ struct Impl {
     int walk(int defsWalk);
 };
 } // namespace anonymous
+int (anonymous namespace)::Impl::walk(int defsWalk);
 int useDefs(int q);
 // ---- header.h
 int hfree(int defFree);

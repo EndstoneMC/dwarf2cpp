@@ -33,6 +33,7 @@ struct Holder : virtual VBase {
     Holder::Inner inner;
 };
 } // namespace lib
+void lib::Plain::method();
 lib::Holder holder;
 lib::VBase vbase;
 lib::Shared shared;

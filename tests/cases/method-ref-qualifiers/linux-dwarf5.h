@@ -8,3 +8,10 @@ struct Widget {
     int overloaded() &&;
     int field;
 };
+void Widget::lvalue() &;
+void Widget::rvalue() &&;
+void Widget::const_lvalue() const &;
+void Widget::const_rvalue() const &&;
+int Widget::unqualified() const;
+int Widget::overloaded() &;
+int Widget::overloaded() &&;
