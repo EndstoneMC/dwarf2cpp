@@ -73,6 +73,7 @@ private:
     case dwarf::DW_TAG_namespace:
     case dwarf::DW_TAG_enumeration_type:
     case dwarf::DW_TAG_typedef:
+    case dwarf::DW_TAG_template_alias:
       return true;
     default:
       break;

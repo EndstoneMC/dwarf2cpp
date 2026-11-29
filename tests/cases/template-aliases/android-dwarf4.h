@@ -19,7 +19,7 @@ Array<char> chars;
 struct Registry {
     template<typename T>
     using Entry<int> = Box<int *>;
-    Entry<int> first;
+    Registry::Entry<int> first;
 };
 Registry registry;
 template<typename K, typename V>
@@ -31,4 +31,4 @@ namespace ns {
 template<typename T>
 using Ref = const Box<T> &;
 } // namespace ns
-void take(Ref<int> a, Ref<char> b);
+void take(ns::Ref<int> a, ns::Ref<char> b);

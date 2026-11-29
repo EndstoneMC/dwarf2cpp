@@ -62,6 +62,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Printed `__attribute__((packed))` on records whose layout shows they are packed
 - Printed a member function that is only declared and called once, under its own access, instead of twice
 - Printed `inline` on functions with external linkage that are defined in a header
+- Qualified a template alias with its namespace or class, as in `ns::Ref<int>`
 
 ## [0.1.0] - 2026-05-16
 

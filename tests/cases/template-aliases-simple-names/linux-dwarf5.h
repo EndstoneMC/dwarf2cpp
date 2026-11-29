@@ -15,6 +15,6 @@ Array<char> chars;
 struct Registry {
     template<typename T>
     using Entry<int> = Box<int *>;
-    Entry<int> first;
+    Registry::Entry<int> first;
 };
 Registry registry;
