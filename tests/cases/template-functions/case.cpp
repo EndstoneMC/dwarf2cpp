@@ -36,3 +36,23 @@ template <typename... A>
 void Sink::push(A... values) {}
 
 template void Sink::push<int, char>(int, char);
+
+struct Converter {
+    template <typename U>
+    operator U() const;
+};
+
+template <typename U>
+Converter::operator U() const { return U(); }
+
+template Converter::operator int() const;
+
+template <typename T>
+void store(const T& value, T* out) { *out = value; }
+
+template void store<int>(const int&, int*);
+
+template <typename... A>
+int forward_all(const A&... args) { return sizeof...(args); }
+
+template int forward_all<int, char>(const int&, const char&);
