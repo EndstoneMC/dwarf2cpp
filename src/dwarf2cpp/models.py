@@ -284,11 +284,14 @@ class Template(Object):
             return False
 
         for p1, p2 in zip(self.parameters, other.parameters):
-            if p1.kind != p2.kind or p1.name != p2.name or p1.type != p2.type:
+            if p1.kind != p2.kind or p1.name != p2.name:
+                return False
+            if p1.type != p2.type and not (p1.kind == TemplateParameterKind.PACK and None in (p1.type, p2.type)):
                 return False
 
         for p1, p2 in zip(self.parameters, other.parameters):
             p1.default = p1.default or p2.default
+            p1.type = p1.type or p2.type
 
         return True
 
