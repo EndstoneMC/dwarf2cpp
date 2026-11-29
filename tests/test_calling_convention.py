@@ -16,18 +16,8 @@ def warnings(obj: Path, out: Path, caplog: pytest.LogCaptureFixture) -> list[str
 
 
 @pytest.mark.parametrize("config", CONFIGS)
+@pytest.mark.parametrize("case", ["calling-convention", "calling-convention-template"])
 def test_defaulted_members_of_a_class_passed_by_value_are_not_logged(
-    config: str, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    case: str, config: str, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    assert warnings(CASES_DIR / "calling-convention" / f"{config}.o", tmp_path, caplog) == []
-
-
-@pytest.mark.parametrize("config", CONFIGS)
-def test_user_provided_members_of_a_class_template_passed_by_value_are_logged(
-    config: str, tmp_path: Path, caplog: pytest.LogCaptureFixture
-) -> None:
-    assert warnings(CASES_DIR / "calling-convention-template" / f"{config}.o", tmp_path, caplog) == [
-        f"Box<{argument}> is passed by value, but its class template declares a user-provided copy constructor "
-        "and destructor, which passes it by reference"
-        for argument in ["int", "long"]
-    ]
+    assert warnings(CASES_DIR / case / f"{config}.o", tmp_path, caplog) == []

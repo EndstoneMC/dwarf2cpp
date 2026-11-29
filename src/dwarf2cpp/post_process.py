@@ -12,6 +12,7 @@ PARAMETER_TAGS = {
     PACK_TAG,
 }
 ALIAS_TAGS = {"DW_TAG_typedef", "DW_TAG_template_alias"}
+DW_CC_PASS_BY_VALUE = 0x05
 QUALIFIED_TAGS = CLASS_TAGS | ALIAS_TAGS | {"DW_TAG_enumeration_type", "DW_TAG_namespace"}
 SCOPE_TAGS = CLASS_TAGS | {"DW_TAG_namespace"}
 
@@ -104,6 +105,50 @@ def specialization_name(name: str) -> str:
 def is_invented(name: str | None) -> bool:
     """Is name the one Clang invents for an abbreviated template's `auto` parameter, `x:auto` or `auto:1`?"""
     return bool(name) and (name.endswith(":auto") or name.startswith("auto:"))
+
+
+def base_type(die: DWARFDie) -> DWARFDie:
+    while die.tag in {
+        "DW_TAG_typedef",
+        "DW_TAG_template_alias",
+        "DW_TAG_const_type",
+        "DW_TAG_volatile_type",
+        "DW_TAG_atomic_type",
+    } and (ty := die.find("DW_AT_type")):
+        die = ty.as_referenced_die().resolve_type_unit_reference()
+    return die
+
+
+def special_member(function: DWARFDie, record: DWARFDie) -> str | None:
+    if record.short_name is None:
+        return None
+
+    class_name = record.short_name.split("<", maxsplit=1)[0]
+    if function.short_name == f"~{class_name}":
+        return "destructor"
+    if function.short_name != class_name or any(child.tag in PARAMETER_TAGS for child in function.children):
+        return None
+
+    parameters = [
+        child
+        for child in function.children
+        if child.tag == "DW_TAG_formal_parameter" and not child.find("DW_AT_artificial")
+    ]
+    if len(parameters) != 1:
+        return None
+
+    reference = base_type(parameters[0].find("DW_AT_type").as_referenced_die().resolve_type_unit_reference())
+    if reference.tag not in {"DW_TAG_reference_type", "DW_TAG_rvalue_reference_type"}:
+        return None
+    if base_type(reference.find("DW_AT_type").as_referenced_die().resolve_type_unit_reference()) != record:
+        return None
+    return "copy constructor" if reference.tag == "DW_TAG_reference_type" else "move constructor"
+
+
+def is_passed_by_value(record: DWARFDie) -> bool:
+    return (convention := record.find("DW_AT_calling_convention")) is not None and (
+        convention.as_constant() == DW_CC_PASS_BY_VALUE
+    )
 
 
 def unqualified_name(die: DWARFDie) -> str:

@@ -38,7 +38,9 @@ from .post_process import (
     CLASS_TAGS,
     PARAMETER_TAGS,
     expand_packs,
+    is_passed_by_value,
     printed,
+    special_member,
     spelled_argument,
     split_template_name,
     unqualified_name,
@@ -658,6 +660,8 @@ class ClassTemplate:
             line = "virtual " + line + (" = 0" if virtuality.as_constant() == 2 else "")
         if first.find("DW_AT_deleted"):
             line += " = delete"
+        elif any(is_passed_by_value(d.parent) and special_member(d, d.parent) for d in dies):
+            line += " = default"
         if not has_this(first):
             line = "static " + line
         if first.find("DW_AT_explicit"):
