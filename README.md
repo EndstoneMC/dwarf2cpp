@@ -91,8 +91,8 @@ Typical use cases include:
 
 Clang leaves the following out of the debug info, so dwarf2cpp cannot print them:
 
-* Default arguments, `noexcept`, `constexpr` and `consteval`, `= default`, `final`, `friend` declarations and
-  attributes such as `[[nodiscard]]`.
+* Default arguments, `noexcept`, `constexpr` and `consteval`, `= default`, `friend` declarations and attributes
+  such as `[[nodiscard]]`.
 * Default member initializers, and the expressions behind enumerator values: only the values are recorded.
 * Templates that are never instantiated. Only the specializations the code uses appear.
 * Member typedefs that nothing uses.
@@ -101,6 +101,8 @@ Clang leaves the following out of the debug info, so dwarf2cpp cannot print them
 * In DWARF 4, Clang's default for Android, `= delete` and the alignment of a typedef. DWARF 5 records both.
 * `thread_local` on aarch64, the Android target. LLVM writes no location for a thread-local variable there, and
   only its location marks a variable as thread-local.
+* `final` on classes and virtual functions. A `final` class prints without it, and a `final` overrider prints like
+  any other overrider.
 
 ## Acknowledgements
 
