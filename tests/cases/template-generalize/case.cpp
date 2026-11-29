@@ -89,3 +89,12 @@ struct Shapes {
 
 Shapes<int> s1 = {};
 Shapes<char> s2 = {};
+
+template <typename T>
+struct Lanes {
+    float wide __attribute__((vector_size(16)));
+    T tag;
+};
+
+Lanes<int> lanes_int;
+Lanes<char> lanes_char;

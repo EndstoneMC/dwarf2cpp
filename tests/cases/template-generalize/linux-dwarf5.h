@@ -85,3 +85,12 @@ extern template struct Shapes<int>;
 extern template struct Shapes<char>;
 Shapes<int> s1;
 Shapes<char> s2;
+template<typename T>
+struct Lanes {
+    float wide[4];
+    T tag;
+};
+extern template struct Lanes<int>;
+extern template struct Lanes<char>;
+Lanes<int> lanes_int;
+Lanes<char> lanes_char;
