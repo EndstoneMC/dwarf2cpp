@@ -150,6 +150,74 @@ PyType_Slot PyDWARFTypePrinterSlots[] = {
 namespace {
 namespace itanium = llvm::itanium_demangle;
 
+struct FloatLayout {
+    size_t exponent_bits;
+    bool explicit_integer;
+};
+
+std::optional<FloatLayout> FloatFormat(size_t digits) {
+    switch (digits) {
+        case 8:
+            return FloatLayout{8, false};
+        case 16:
+            return FloatLayout{11, false};
+        case 20:
+            return FloatLayout{15, true};
+        case 32:
+            return FloatLayout{15, false};
+        default:
+            return std::nullopt;
+    }
+}
+
+std::string HexDigits(std::vector<bool> bits, bool integer) {
+    bits.insert(integer ? bits.begin() : bits.end(), (4 - bits.size() % 4) % 4, false);
+    std::string text;
+    for (size_t i = 0; i < bits.size(); i += 4) {
+        text += "0123456789abcdef"[bits[i] * 8 + bits[i + 1] * 4 + bits[i + 2] * 2 + bits[i + 3]];
+    }
+    size_t trim = integer ? text.find_first_not_of('0') : text.find_last_not_of('0');
+    if (trim == std::string::npos) {
+        return {};
+    }
+    return integer ? text.substr(trim) : text.substr(0, trim + 1);
+}
+
+std::string
+HexFloatLiteral(std::string_view digits, std::string_view suffix, std::string_view builtin) {
+    FloatLayout layout = *FloatFormat(digits.size());
+    std::vector<bool> bits;
+    for (char digit : digits) {
+        unsigned value = digit <= '9' ? digit - '0' : digit - 'a' + 10;
+        for (int bit = 3; bit >= 0; --bit) {
+            bits.push_back((value >> bit) & 1);
+        }
+    }
+    uint64_t exponent = 0;
+    for (size_t i = 1; i <= layout.exponent_bits; ++i) {
+        exponent = exponent * 2 + bits[i];
+    }
+    size_t fraction = 1 + layout.exponent_bits + (layout.explicit_integer ? 1 : 0);
+    bool integer = layout.explicit_integer ? bits[fraction - 1] : exponent != 0;
+    std::string mantissa = HexDigits({bits.begin() + fraction, bits.end()}, false);
+    std::string sign = bits[0] ? "-" : "";
+    if (exponent == (uint64_t{1} << layout.exponent_bits) - 1) {
+        if (mantissa.empty()) {
+            return sign + "__builtin_huge_val" + std::string(builtin) + "()";
+        }
+        std::string payload = HexDigits({bits.begin() + fraction + 1, bits.end()}, true);
+        return sign + (bits[fraction] ? "__builtin_nan" : "__builtin_nans") + std::string(builtin)
+               + "(\"" + (payload.empty() ? "" : "0x" + payload) + "\")";
+    }
+    if (!integer && mantissa.empty()) {
+        return sign + "0x0p+0" + std::string(suffix);
+    }
+    int64_t bias = (int64_t{1} << (layout.exponent_bits - 1)) - 1;
+    int64_t power = static_cast<int64_t>(std::max<uint64_t>(exponent, 1)) - bias;
+    return sign + "0x" + (integer ? "1" : "0") + (mantissa.empty() ? "" : "." + mantissa) + "p"
+           + (power >= 0 ? "+" : "") + std::to_string(power) + std::string(suffix);
+}
+
 class NodeAllocator {
 public:
     void reset() { alloc_.Reset(); }
@@ -201,6 +269,20 @@ public:
         return make<itanium::NameType>(text);
     }
 
+    template <class Float>
+    itanium::Node *parseFloatingLiteral() {
+        const char *begin = First;
+        while (First != Last
+               && ((*First >= '0' && *First <= '9') || (*First >= 'a' && *First <= 'f'))) {
+            ++First;
+        }
+        std::string_view digits(begin, First - begin);
+        if (!FloatFormat(digits.size()) || !consumeIf('E')) {
+            return nullptr;
+        }
+        return make<itanium::FloatLiteralImpl<Float>>(digits);
+    }
+
 private:
     const std::vector<std::string> &names_;
 };
@@ -228,6 +310,15 @@ public:
             }
             case itanium::Node::KReferenceType:
                 printReferenceLeft(static_cast<const itanium::ReferenceType &>(node));
+                return;
+            case itanium::Node::KFloatLiteral:
+                printFloatLeft(static_cast<const itanium::FloatLiteral &>(node), "f", "f");
+                return;
+            case itanium::Node::KDoubleLiteral:
+                printFloatLeft(static_cast<const itanium::DoubleLiteral &>(node), "", "");
+                return;
+            case itanium::Node::KLongDoubleLiteral:
+                printFloatLeft(static_cast<const itanium::LongDoubleLiteral &>(node), "L", "l");
                 return;
             default:
                 break;
@@ -310,6 +401,12 @@ private:
             printPointerLikeLeft(*pointee, kind == itanium::ReferenceKind::LValue ? "&" : "&&");
         }
         printing_.pop_back();
+    }
+
+    template <class Literal>
+    void printFloatLeft(const Literal &node, std::string_view suffix, std::string_view builtin) {
+        node.match(
+            [&](std::string_view digits) { *this += HexFloatLiteral(digits, suffix, builtin); });
     }
 
     std::pair<itanium::ReferenceKind, const itanium::Node *>
@@ -435,6 +532,51 @@ std::optional<FunctionPattern> DemangleFunctionPattern(const std::string &mangle
         pattern.qualifiers += " &&";
     }
     return pattern;
+}
+
+std::optional<std::vector<std::string>> DemangleTemplateArguments(const std::string &mangled) {
+    static const std::vector<std::string> no_names;
+    PatternParser parser(mangled, no_names);
+    const itanium::Node *name = parser.parse();
+    if (name == nullptr) {
+        return std::nullopt;
+    }
+    if (name->getKind() == itanium::Node::KFunctionEncoding) {
+        name = static_cast<const itanium::FunctionEncoding *>(name)->getName();
+    }
+    while (true) {
+        if (name->getKind() == itanium::Node::KAbiTagAttr) {
+            name = static_cast<const itanium::AbiTagAttr *>(name)->Base;
+        } else if (name->getKind() == itanium::Node::KModuleEntity) {
+            name = static_cast<const itanium::ModuleEntity *>(name)->Name;
+        } else if (name->getKind() == itanium::Node::KNestedName) {
+            name = static_cast<const itanium::NestedName *>(name)->Name;
+        } else if (name->getKind() == itanium::Node::KLocalName) {
+            name = static_cast<const itanium::LocalName *>(name)->Entity;
+        } else {
+            break;
+        }
+    }
+    if (name->getKind() != itanium::Node::KNameWithTemplateArgs) {
+        return std::nullopt;
+    }
+    const itanium::Node *args
+        = static_cast<const itanium::NameWithTemplateArgs *>(name)->TemplateArgs;
+    itanium::NodeArray params;
+    static_cast<const itanium::TemplateArgs *>(args)->match(
+        [&params](itanium::NodeArray all, itanium::Node *) { params = all; });
+    std::vector<std::string> arguments;
+    for (const itanium::Node *param : params) {
+        if (param->getKind() != itanium::Node::KTemplateArgumentPack) {
+            arguments.push_back(PrintNode(param));
+            continue;
+        }
+        for (const itanium::Node *element :
+             static_cast<const itanium::TemplateArgumentPack *>(param)->getElements()) {
+            arguments.push_back(PrintNode(element));
+        }
+    }
+    return arguments;
 }
 } // namespace
 
@@ -695,4 +837,17 @@ after the declarator name.
 
 Returns:
     The pattern, or None if the name does not demangle to a function.)doc");
+
+    m.def("demangle_template_arguments",
+          &DemangleTemplateArguments,
+          nb::arg("mangled"),
+          R"doc(Demangle the template arguments of a specialization's linkage name.
+
+Each argument of the name's last component prints as DWARFTypePrinter spells
+types, with the elements of a pack in its place and floating-point values as
+hexadecimal literals.
+
+Returns:
+    The arguments, or None if the name does not demangle or has no template
+    arguments.)doc");
 }

@@ -1,5 +1,5 @@
 import pytest
-from dwarf2cpp._dwarf import demangle_function_pattern
+from dwarf2cpp._dwarf import demangle_function_pattern, demangle_template_arguments
 
 
 def parameter(before: str, after: str = "", *, is_pack: bool = False, is_explicit_object: bool = False) -> tuple:
@@ -51,3 +51,54 @@ def test_demangle_function_pattern_declarators(mangled: str, names: list[str], t
 @pytest.mark.parametrize("mangled", ["_ZTV1S", "not mangled", ""])
 def test_demangle_function_pattern_rejects(mangled: str) -> None:
     assert demangle_function_pattern(mangled, []) is None
+
+
+@pytest.mark.parametrize(
+    ("mangled", "expected"),
+    [
+        ("_Z3varIXadL_Z1aEEE", ["&a"]),
+        ("_Z3varILDn0EE", ["nullptr"]),
+        ("_Z3varIXtl1SLi1EEEE", ["S{1}"]),
+        ("_Z3varIXadL_ZN1S1vEEEE", ["&S::v"]),
+        ("_Z3varILn1267650600228229401496703205376EE", ["(__int128)1267650600228229401496703205376"]),
+        ("_Z3varILo2535301200456458802993406410752EE", ["(unsigned __int128)2535301200456458802993406410752"]),
+        ("_Z3mixILi1EXadL_Z1aEEE", ["1", "&a"]),
+        ("_Z3refIL_Z1aEE", ["a"]),
+        ("_Z4packIJXadL_Z1aEELd3ff8000000000000EEE", ["&a", "0x1.8p+0"]),
+        ("_Z4packIJEE", []),
+        ("_Z1fIiEvv", ["int"]),
+        ("_ZN2ns3varIiEE", ["int"]),
+        ("_ZN1AIiE3varIcEE", ["char"]),
+        ("_Z3varIPKiE", ["const int *"]),
+        ("_Z3varIPFviEE", ["void (*)(int)"]),
+        ("_ZN1AIiE1xE", None),
+        ("_Z1fv", None),
+        ("garbage", None),
+    ],
+)
+def test_demangle_template_arguments(mangled: str, expected: list[str] | None) -> None:
+    assert demangle_template_arguments(mangled) == expected
+
+
+@pytest.mark.parametrize(
+    ("mangled", "expected"),
+    [
+        ("_Z3varILf3f000000EE", "0x1p-1f"),
+        ("_Z3varILf00000001EE", "0x0.000002p-126f"),
+        ("_Z3varILf7f800000EE", "__builtin_huge_valf()"),
+        ("_Z3varILd3ff8000000000000EE", "0x1.8p+0"),
+        ("_Z3varILd8000000000000000EE", "-0x0p+0"),
+        ("_Z3varILdfff0000000000000EE", "-__builtin_huge_val()"),
+        ("_Z3varILd7ff8000000000000EE", '__builtin_nan("")'),
+        ("_Z3varILd7ff0000000000001EE", '__builtin_nans("0x1")'),
+        ("_Z3varILe4000a000000000000000EE", "0x1.4p+1L"),
+        ("_Z3varILe3fff8000000000000000EE", "0x1p+0L"),
+        ("_Z3varILe00000000000000000001EE", "0x0.0000000000000002p-16382L"),
+        ("_Z3varILe7fffc000000000000001EE", '__builtin_nanl("0x1")'),
+        ("_Z3varILe40004000000000000000000000000000EE", "0x1.4p+1L"),
+        ("_Z3varILe3fff0000000000000000000000000000EE", "0x1p+0L"),
+        ("_Z3varILd3ff8EE", None),
+    ],
+)
+def test_demangle_float_template_argument(mangled: str, expected: str | None) -> None:
+    assert demangle_template_arguments(mangled) == (None if expected is None else [expected])
