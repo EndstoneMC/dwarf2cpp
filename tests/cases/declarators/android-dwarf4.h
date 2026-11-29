@@ -18,6 +18,14 @@ struct Declarators {
     void (S::* amf[2];
     const int *volatile pcv;
     restrict rp;
+    int at;
+    int * ap;
+    restrict arp[2];
+    const restrict crp;
+    volatile restrict vrp;
+    const restrict cpa;
+    const restrict carp[2];
+    int * atp;
     const char *const * ppc;
     int arr2[2][3];
     float vec[4];
@@ -30,3 +38,4 @@ struct Declarators {
 S s;
 Declarators declarators;
 void use(int (& ra)[3], void (& fr)(int), int *const cp, const int * carr, void (S::*const cmfp)(int), int (&& rr)[2]);
+void use2(const restrict dest, restrict src, const int cat);

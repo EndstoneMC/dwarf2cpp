@@ -19,6 +19,14 @@ struct Declarators {
   void (S::*amf[2])(int);
   const int *volatile pcv;
   int *__restrict rp;
+  _Atomic(int) at;
+  _Atomic(int) *ap;
+  int *__restrict arp[2];
+  int *const __restrict crp = nullptr;
+  int *volatile __restrict vrp;
+  int (*const __restrict cpa)[3] = nullptr;
+  int *__restrict const carp[2] = {};
+  _Atomic(int *) atp;
   const char *const *ppc;
   int arr2[2][3];
   float __attribute__((vector_size(16))) vec;
@@ -33,3 +41,4 @@ S s;
 Declarators declarators;
 
 void use(int (&ra)[3], void (&fr)(int), int *const cp, const int carr[2], void (S::*const cmfp)(int), int (&&rr)[2]) {}
+void use2(unsigned char *const __restrict dest, const unsigned char *__restrict src, const _Atomic(int) cat) {}
