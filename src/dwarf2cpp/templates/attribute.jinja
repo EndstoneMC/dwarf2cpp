@@ -1,4 +1,5 @@
 {{- "template<>\n" if obj.template -}}
+{%- for unnamed in obj.padding -%}{{ unnamed }}; {% endfor -%}
 {{- "static " if obj.is_static -}}
 {{- "inline " if obj.is_inline -}}
 {{- "constexpr " if obj.is_constexpr -}}

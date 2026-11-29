@@ -1,17 +1,17 @@
 struct Gaps {
     char tag;
-    int a : 3;
-    int b : 4;
-    int c : 1;
+    int : 8; int a : 3;
+    int : 5; int b : 4;
+    int : 0; int c : 1;
 };
 struct Pointer {
     void *p;
-    unsigned int flag : 1;
+    unsigned int : 4; unsigned int flag : 1;
 };
 struct Units {
     char a : 1;
-    char b : 1;
-    short c : 3;
+    char : 8; char b : 1;
+    short : 16; short c : 3;
 };
 struct Natural {
     char a : 7;

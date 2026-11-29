@@ -106,6 +106,87 @@ def byte_size(die: DWARFDie) -> int | None:
     return attribute.as_constant() if attribute is not None else None
 
 
+def type_size(die: DWARFDie, pointer_size: int) -> int | None:
+    die = die.resolve_type_unit_reference()
+    if (size := die.find("DW_AT_byte_size")) is not None:
+        return size.as_constant()
+
+    match die.tag:
+        case "DW_TAG_pointer_type" | "DW_TAG_reference_type" | "DW_TAG_rvalue_reference_type":
+            return pointer_size
+        case "DW_TAG_ptr_to_member_type":
+            pointee = die.find("DW_AT_type").as_referenced_die()
+            return 2 * pointer_size if pointee.tag == "DW_TAG_subroutine_type" else pointer_size
+        case "DW_TAG_array_type":
+            size = type_size(die.find("DW_AT_type").as_referenced_die(), pointer_size)
+            for subrange in die.children:
+                if size is None or subrange.tag != "DW_TAG_subrange_type":
+                    continue
+                if (count := subrange.find("DW_AT_count")) is not None:
+                    size *= count.as_constant()
+                elif (upper := subrange.find("DW_AT_upper_bound")) is not None:
+                    lower = subrange.find("DW_AT_lower_bound")
+                    size *= upper.as_constant() - (lower.as_constant() if lower is not None else 0) + 1
+            return size
+
+    ty = die.find("DW_AT_type")
+    return type_size(ty.as_referenced_die(), pointer_size) if ty is not None else None
+
+
+def bitfield_storage(die: DWARFDie) -> DWARFDie:
+    die = base_type(die)
+    if die.tag == "DW_TAG_enumeration_type" and (underlying := die.find("DW_AT_type")):
+        die = base_type(underlying.as_referenced_die())
+    return die
+
+
+def unnamed_bitfield_widths(end: int, offset: int, width: int, unit: int) -> list[int]:
+    if end % unit + width > unit:
+        end += unit - end % unit
+    if offset <= end:
+        return []
+
+    widths = []
+    start = offset - offset % unit
+    if end < start:
+        aligned = end + (unit - end % unit) % unit
+        widths = [unit] * ((start - aligned) // unit) or [0]
+        end = start
+    if end < offset:
+        widths.append(offset - end)
+    return widths
+
+
+def unnamed_bitfields(record: DWARFDie, pointer_size: int) -> dict[int, tuple[DWARFDie, list[int]]]:
+    padding = {}
+    if record.tag == "DW_TAG_union_type":
+        return padding
+
+    end = None if any(child.tag == "DW_TAG_inheritance" for child in record.children) else 0
+    for child in record.children:
+        if child.tag != "DW_TAG_member":
+            continue
+
+        ty = child.find("DW_AT_type").as_referenced_die()
+        if (bit_offset := child.find("DW_AT_data_bit_offset")) is not None:
+            offset = bit_offset.as_constant()
+            width = child.find("DW_AT_bit_size").as_constant()
+            storage = bitfield_storage(ty)
+            unit = 8 * (byte_size(storage) or 0)
+            if end is not None and width <= unit and (widths := unnamed_bitfield_widths(end, offset, width, unit)):
+                padding[child.offset] = (storage, widths)
+            field_end = offset + width
+        elif (location := child.find("DW_AT_data_member_location")) is not None:
+            size = type_size(ty, pointer_size)
+            field_end = 8 * (location.as_constant() + size) if size is not None else None
+        else:
+            continue
+
+        end = max(end, field_end) if end is not None and field_end is not None else field_end
+
+    return padding
+
+
 def is_signed_enum(die: DWARFDie) -> bool:
     underlying = die.find("DW_AT_type")
     return underlying is None or encoding(underlying.as_referenced_die()) in {DW_ATE_SIGNED, DW_ATE_SIGNED_CHAR}
@@ -1095,6 +1176,7 @@ class Visitor:
 
         self._set(die, struct)
 
+        padding = unnamed_bitfields(die, self.context.cu_addr_size)
         template_params = []
         for child in die.children:
             if child.tag in {
@@ -1124,6 +1206,10 @@ class Visitor:
 
                 member = self._get(child)
                 member.parent = struct
+
+                if child.offset in padding:
+                    storage, widths = padding[child.offset]
+                    member.padding = [f"{self._resolve_type(storage)} : {width}" for width in widths]
 
                 # DW_TAG_variable as a child of a class/struct is a static data member
                 if child.tag == "DW_TAG_variable":
