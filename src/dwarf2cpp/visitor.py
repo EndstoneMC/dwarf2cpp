@@ -1506,6 +1506,11 @@ class Visitor:
         variable = Attribute(name=die.short_name)
         ty = die.find("DW_AT_type")
         ty = ty.as_referenced_die().resolve_type_unit_reference()
+        if ty.tag == "DW_TAG_const_type" and not is_non_static_member(die):
+            inner = ty.find("DW_AT_type")
+            inner = inner.as_referenced_die().resolve_type_unit_reference() if inner else None
+            if inner is not None and is_closure(inner):
+                variable.is_const, ty = True, inner
         if (
             ty.short_name is None
             and ty.tag in {"DW_TAG_class_type", "DW_TAG_union_type", "DW_TAG_enumeration_type", "DW_TAG_structure_type"}

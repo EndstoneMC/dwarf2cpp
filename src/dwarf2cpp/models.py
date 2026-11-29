@@ -66,6 +66,7 @@ class Attribute(Object):
     is_thread_local: bool = False
     is_inline: bool = False
     is_constexpr: bool = False
+    is_const: bool = False
 
     def merge(self, other: Object) -> bool:
         if not isinstance(other, Attribute):

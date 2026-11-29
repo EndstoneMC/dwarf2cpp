@@ -10,7 +10,7 @@
   {%- set text = obj.type | insert_name(obj.name) -%}
   {{ text.removeprefix("const ") if obj.is_constexpr else text }}
 {%- elif obj.type.is_closure -%}
-  {{ "auto " ~ obj.name ~ " = " }}
+  {{ ("const " if obj.is_const else "") ~ "auto " ~ obj.name ~ " = " }}
   {%- with obj = obj.type -%}
     {%- include "lambda.jinja" if obj.call_operator else "class.jinja" -%}
   {%- endwith -%}
