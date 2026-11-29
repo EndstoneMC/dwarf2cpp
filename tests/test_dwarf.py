@@ -1,8 +1,10 @@
+import gc
+import weakref
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from dwarf2cpp._dwarf import DWARFContext, DWARFDie
+from dwarf2cpp._dwarf import DWARFContext, DWARFDie, DWARFTypePrinter
 
 CASE_DIR = Path(__file__).parent / "cases" / "unsigned-constants"
 CONFIGS = ["linux-dwarf5", "android-dwarf4"]
@@ -54,3 +56,81 @@ def test_signed_constant_is_not_unsigned(case: dict[str, DWARFDie]) -> None:
 def test_string_is_not_unsigned(case: dict[str, DWARFDie]) -> None:
     with pytest.raises(ValueError):
         case["Negative"].find("DW_AT_name").as_unsigned_constant()
+
+
+@pytest.fixture(params=CONFIGS)
+def closure(request: pytest.FixtureRequest) -> Iterator[tuple[DWARFDie, DWARFDie, DWARFDie]]:
+    context = DWARFContext(str(CASE_DIR.parent / "lambda-closures" / f"{request.param}.o"))
+    (unit,) = context.compile_units
+    holder = next(d for d in unit.unit_die.children if d.short_name == "Holder")
+    (closure,) = [c for c in holder.children if c.tag == "DW_TAG_class_type"]
+    call = next(c for c in closure.children if c.short_name == "operator()")
+    this = next(p for p in call.children if p.find("DW_AT_artificial")).find("DW_AT_type").as_referenced_die()
+    yield holder, closure, this
+
+
+def printed(die: DWARFDie, **kwargs: object) -> str:
+    printer = DWARFTypePrinter(**kwargs)
+    printer.append_qualified_name(die)
+    return str(printer)
+
+
+def test_unnamed_type_without_a_callable(closure: tuple[DWARFDie, DWARFDie, DWARFDie]) -> None:
+    _, _, this = closure
+    assert printed(this) == "const Holder::class  *"
+    assert printed(this, name_unnamed=None) == "const Holder::class  *"
+
+
+def test_callable_names_an_unnamed_type(closure: tuple[DWARFDie, DWARFDie, DWARFDie]) -> None:
+    _, unnamed, this = closure
+    seen = []
+    assert printed(this, name_unnamed=lambda die: seen.append(die) or "(lambda)") == "const Holder::(lambda) *"
+    assert seen == [unnamed]
+
+
+def test_callable_returning_none_keeps_the_tag(closure: tuple[DWARFDie, DWARFDie, DWARFDie]) -> None:
+    _, _, this = closure
+    assert printed(this, name_unnamed=lambda die: None) == "const Holder::class  *"
+
+
+def test_callable_result_prints_as_is(closure: tuple[DWARFDie, DWARFDie, DWARFDie]) -> None:
+    _, _, this = closure
+    assert printed(this, name_unnamed=lambda die: "\x01") == "const Holder::\x01 *"
+    assert printed(this, name_unnamed=lambda die: "a\x00b") == "const Holder::a\x00b *"
+
+
+def test_callable_is_not_called_for_a_named_type(closure: tuple[DWARFDie, DWARFDie, DWARFDie]) -> None:
+    holder, _, _ = closure
+    assert printed(holder, name_unnamed=lambda die: 1 / 0) == "Holder"
+
+
+def test_callable_names_an_unnamed_scope(closure: tuple[DWARFDie, DWARFDie, DWARFDie]) -> None:
+    _, unnamed, _ = closure
+    printer = DWARFTypePrinter(name_unnamed=lambda die: "(lambda)")
+    printer.append_scopes(unnamed)
+    assert str(printer) == "Holder::(lambda)::"
+
+
+def test_callable_exception_propagates(closure: tuple[DWARFDie, DWARFDie, DWARFDie]) -> None:
+    _, _, this = closure
+    with pytest.raises(ZeroDivisionError):
+        printed(this, name_unnamed=lambda die: 1 / 0)
+
+
+class Owner:
+    printer: DWARFTypePrinter
+
+
+def printer_cycle(this: DWARFDie) -> weakref.ref[Owner]:
+    owner = Owner()
+    owner.printer = DWARFTypePrinter(name_unnamed=lambda die: type(owner).__name__)
+    owner.printer.append_qualified_name(this)
+    assert str(owner.printer) == "const Holder::Owner *"
+    return weakref.ref(owner)
+
+
+def test_printer_and_callable_cycle_is_collected(closure: tuple[DWARFDie, DWARFDie, DWARFDie]) -> None:
+    _, _, this = closure
+    owner = printer_cycle(this)
+    gc.collect()
+    assert owner() is None

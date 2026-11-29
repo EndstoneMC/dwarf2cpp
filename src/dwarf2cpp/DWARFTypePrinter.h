@@ -15,6 +15,8 @@
 #include "llvm/BinaryFormat/Dwarf.h"
 #include "llvm/Support/Error.h"
 
+#include <functional>
+#include <optional>
 #include <string>
 
 namespace dwarf2cpp {
@@ -27,6 +29,7 @@ template <typename DieType> struct DWARFTypePrinter {
   raw_ostream &OS;
   bool Word = true;
   bool EndedWithTemplate = false;
+  std::function<std::optional<std::string>(DieType)> NameUnnamed;
 
   DWARFTypePrinter(raw_ostream &OS) : OS(OS) {}
 
@@ -365,12 +368,15 @@ DieType DWARFTypePrinter<DieType>::appendUnqualifiedNameBefore(
       break;
     }
     const char *NamePtr = detail::toString(D.find(dwarf::DW_AT_name));
-    if (!NamePtr) {
+    std::optional<std::string> Unnamed;
+    if (!NamePtr && NameUnnamed)
+      Unnamed = NameUnnamed(D.resolveTypeUnitReference());
+    if (!NamePtr && !Unnamed) {
       appendTypeTagName(D.getTag());
       return DieType();
     }
     Word = true;
-    StringRef Name = NamePtr;
+    StringRef Name = NamePtr ? StringRef(NamePtr) : StringRef(*Unnamed);
     static constexpr StringRef MangledPrefix = "_STN|";
     if (Name.consume_front(MangledPrefix)) {
       auto Separator = Name.find('|');

@@ -9,6 +9,7 @@
 
 #include <nanobind/nanobind.h>
 #include <nanobind/operators.h>
+#include <nanobind/stl/function.h>
 #include <nanobind/stl/optional.h>
 #include <nanobind/stl/pair.h>
 #include <nanobind/stl/string.h>
@@ -96,7 +97,11 @@ private:
 
 class PyDWARFTypePrinter {
 public:
-    PyDWARFTypePrinter() : os(buffer), printer(os) {}
+    using NameUnnamed = std::function<std::optional<std::string>(llvm::DWARFDie)>;
+
+    explicit PyDWARFTypePrinter(NameUnnamed name_unnamed = {}) : os(buffer), printer(os) {
+        printer.NameUnnamed = std::move(name_unnamed);
+    }
     std::string string() {
         os.flush();
         return buffer;
@@ -113,11 +118,33 @@ public:
         printer.appendUnqualifiedNameAfter(die, inner);
     }
     auto appendScopes(llvm::DWARFDie die) { printer.appendScopes(die); }
+    NameUnnamed &nameUnnamed() { return printer.NameUnnamed; }
 
 private:
     std::string buffer;
     llvm::raw_string_ostream os;
     dwarf2cpp::DWARFTypePrinter<llvm::DWARFDie> printer;
+};
+
+int PyDWARFTypePrinterTraverse(PyObject *self, visitproc visit, void *arg) {
+    Py_VISIT(Py_TYPE(self));
+    if (!nb::inst_ready(self)) {
+        return 0;
+    }
+    nb::handle name_unnamed = nb::find(nb::inst_ptr<PyDWARFTypePrinter>(self)->nameUnnamed());
+    Py_VISIT(name_unnamed.ptr());
+    return 0;
+}
+
+int PyDWARFTypePrinterClear(PyObject *self) {
+    nb::inst_ptr<PyDWARFTypePrinter>(self)->nameUnnamed() = nullptr;
+    return 0;
+}
+
+PyType_Slot PyDWARFTypePrinterSlots[] = {
+    {Py_tp_traverse, reinterpret_cast<void *>(PyDWARFTypePrinterTraverse)},
+    {Py_tp_clear, reinterpret_cast<void *>(PyDWARFTypePrinterClear)},
+    {0, nullptr},
 };
 
 namespace {
@@ -626,8 +653,8 @@ Returns:
             throw nb::value_error("Invalid unsigned constant value");
         });
 
-    nb::class_<PyDWARFTypePrinter>(m, "DWARFTypePrinter")
-        .def(nb::init())
+    nb::class_<PyDWARFTypePrinter>(m, "DWARFTypePrinter", nb::type_slots(PyDWARFTypePrinterSlots))
+        .def(nb::init<PyDWARFTypePrinter::NameUnnamed>(), nb::arg("name_unnamed") = nb::none())
         .def("append_qualified_name", &PyDWARFTypePrinter::appendQualifiedName)
         .def("append_qualified_name_before", &PyDWARFTypePrinter::appendQualifiedNameBefore)
         .def("append_unqualified_name", &PyDWARFTypePrinter::appendUnqualifiedName,
