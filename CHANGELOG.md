@@ -7,7 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
-- Added `--strict` to stop at the first unhandled DWARF attribute, which is otherwise logged once and skipped
+- Added `--strict` to stop at the first unhandled DWARF attribute or child tag, which is otherwise logged once and skipped
 - Rebuilt a class template with several specializations as one generalized definition
 
 ### Changed

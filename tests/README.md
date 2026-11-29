@@ -11,7 +11,7 @@ Each directory in `cases/` holds one focused C++ case and what dwarf2cpp makes o
 | `linux-dwarf5.h`, `android-dwarf4.h` | the expected dwarf2cpp output for that object |
 
 `test_cases.py` runs dwarf2cpp with `--base-dir /src --strict` on every object and shows a unified diff when the
-output differs from the expected file. If dwarf2cpp raises, an unhandled attribute included, the expected file
+output differs from the expected file. If dwarf2cpp raises, on an unhandled attribute or tag too, the expected file
 holds the exception type and message as a `//` comment, so a later fix shows up as a diff too.
 
 ## Running

@@ -247,6 +247,7 @@ class Visitor:
         self.context = context
         self._strict = strict
         self._skipped_attributes: set[tuple[str, str]] = set()
+        self._skipped_tags: set[tuple[str, str]] = set()
         self._files: dict[str, dict[int, list[Object]]] = defaultdict(lambda: defaultdict(list))
         self._base_dir = normalize_path(base_dir)
         self._line_table_dirs: dict[int, str] = {}
@@ -379,7 +380,7 @@ class Visitor:
             }:
                 pass
             else:
-                raise ValueError(f"Unhandled child tag {child.tag}")
+                self._unhandled_tag(die, child)
 
     def visit_namespace(self, die: DWARFDie) -> None:
         """Visit a namespace"""
@@ -426,7 +427,7 @@ class Visitor:
 
                     self._add(decl_file, decl_line, member)
             else:
-                raise ValueError(f"Unhandled child tag {child.tag}")
+                self._unhandled_tag(die, child)
 
     def visit_typedef(self, die: DWARFDie) -> None:
         if not die.decl_file or not die.decl_line:
@@ -469,9 +470,11 @@ class Visitor:
         self._set(die, typedef)
 
     def visit_template_alias(self, die: DWARFDie) -> None:
+        for child in die.children:
+            if child.tag not in PARAMETER_TAGS:
+                self._unhandled_tag(die, child)
+
         template_params = [c for c in die.children if c.tag in PARAMETER_TAGS]
-        if len(template_params) != len(die.children):
-            raise ValueError(f"Unhandled child tags {[c.tag for c in die.children]}")
 
         self.visit_typedef(die)
         if typedef := self._get(die):
@@ -518,7 +521,7 @@ class Visitor:
                     value = constant_integer(child.find("DW_AT_const_value"), is_signed_enum(die))
                     enum.values.append((child.short_name, value))
                 case _:
-                    raise ValueError(f"Unhandled child tag {child.tag}")
+                    self._unhandled_tag(die, child)
 
         if enum.base == implicit_enum_base(enum):
             enum.base = None
@@ -730,7 +733,7 @@ class Visitor:
                     parameter = Parameter(name="", type="", kind=ParameterKind.VARIADIC)
                     function.parameters.append(parameter)
                 case _:
-                    raise ValueError(f"Unhandled child tag {child.tag}")
+                    self._unhandled_tag(die, child)
 
         if spec is not None:
             copy_parameter_names(function, declaration)
@@ -823,7 +826,7 @@ class Visitor:
                     self._unhandled_attribute(die, attribute.name)
 
         for child in die.children:
-            raise ValueError(f"Unhandled child tag {child.tag}")
+            self._unhandled_tag(die, child)
 
         self._set(die, param)
 
@@ -848,7 +851,7 @@ class Visitor:
                     self._unhandled_attribute(die, attribute.name)
 
         for child in die.children:
-            raise ValueError(f"Unhandled child tag {child.tag}")
+            self._unhandled_tag(die, child)
 
         self._set(die, param)
 
@@ -870,7 +873,8 @@ class Visitor:
                 "DW_TAG_template_value_parameter",
                 "DW_TAG_GNU_template_template_param",
             }:
-                raise ValueError(f"Unhandled child tag {child.tag}")
+                self._unhandled_tag(die, child)
+                continue
 
             self.visit(child)
             parameters.append(self._get(child))
@@ -904,7 +908,7 @@ class Visitor:
                     self._unhandled_attribute(die, attribute.name)
 
         for child in die.children:
-            raise ValueError(f"Unhandled child tag {child.tag}")
+            self._unhandled_tag(die, child)
 
         self._set(die, param)
 
@@ -1015,7 +1019,7 @@ class Visitor:
             }:
                 template_params.append(child)
             else:
-                raise ValueError(f"Unhandled child tag {child.tag}")
+                self._unhandled_tag(die, child)
 
         if template_params:
             declaration = copy.copy(variable)
@@ -1160,7 +1164,7 @@ class Visitor:
                     struct.bases.append((base, inherit_access))
 
                 case _:
-                    raise ValueError(f"Unhandled child tag {child.tag}")
+                    self._unhandled_tag(die, child)
 
         if template_params:
             struct.name = unqualified_name(die)
@@ -1228,6 +1232,14 @@ class Visitor:
         if (die.tag, name) not in self._skipped_attributes:
             self._skipped_attributes.add((die.tag, name))
             logger.warning(f"Skipped unhandled attribute {name} on {die.tag}, first at DIE {die.offset:#x}")
+
+    def _unhandled_tag(self, parent: DWARFDie, child: DWARFDie) -> None:
+        if self._strict:
+            raise ValueError(f"Unhandled child tag {child.tag} in {parent.tag} at DIE {child.offset:#x}")
+
+        if (parent.tag, child.tag) not in self._skipped_tags:
+            self._skipped_tags.add((parent.tag, child.tag))
+            logger.warning(f"Skipped unhandled child tag {child.tag} in {parent.tag}, first at DIE {child.offset:#x}")
 
     def _resolve_type(self, die: DWARFDie, split=False) -> str | tuple[str, str]:
         die = die.resolve_type_unit_reference()

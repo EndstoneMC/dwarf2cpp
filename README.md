@@ -47,8 +47,8 @@ Options:
   --base-dir TEXT         Base directory used during compilation.  [required]
   -o, --output-path PATH  Output directory for generated files. Defaults to
                           'out' inside the input file's directory.
-  --strict                Raise on unhandled DWARF attributes instead of
-                          logging them.
+  --strict                Raise on unhandled DWARF attributes and tags instead
+                          of logging them.
   --help                  Show this message and exit.
 ```
 
@@ -56,7 +56,7 @@ The `PATH` argument must point to a binary containing DWARF debug information.
 
 * `--base-dir` should point to the root directory used during compilation. This helps resolve relative include paths when reconstructing headers.
 * `--output-path` controls where the generated headers are stored. If not specified, the tool creates an `out/` folder next to the input file.
-* `--strict` stops at the first DWARF attribute dwarf2cpp does not handle. Without it, dwarf2cpp logs each unhandled attribute once per tag and carries on.
+* `--strict` stops at the first DWARF attribute or child tag dwarf2cpp does not handle. Without it, dwarf2cpp skips it, logs it once per tag and carries on.
 
 ## Examples
 

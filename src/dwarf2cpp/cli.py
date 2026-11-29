@@ -63,7 +63,7 @@ def render_file(env: Environment, file: dict[int, list[Object]], cleanup: Callab
     default=None,
     help="Output directory for generated files. Defaults to 'out' inside the input file's directory.",
 )
-@click.option("--strict", is_flag=True, help="Raise on unhandled DWARF attributes instead of logging them.")
+@click.option("--strict", is_flag=True, help="Raise on unhandled DWARF attributes and tags instead of logging them.")
 def main(path: Path, base_dir: str, output_path: Path | None, strict: bool):
     output_path = output_path or (path.parent / "out")
 
