@@ -155,6 +155,7 @@ class Struct(Object):
     alignment: int | None = None
     is_packed: bool = False
     is_closure: bool = False
+    is_declaration_only: bool = False
     call_operator: Function | None = None
     captures: list[str] = field(default_factory=list)
 

@@ -1,4 +1,5 @@
-enum{{ " class" if obj.is_class }}{{ " __attribute__((aligned({})))".format(obj.alignment) if obj.alignment }}{{ " " ~ obj.name if obj.name }}{{ " : " ~ obj.base if obj.base }} {
+enum{{ " class" if obj.is_class }}{{ " __attribute__((aligned({})))".format(obj.alignment) if obj.alignment }}{{ " " ~ obj.name if obj.name }}{{ " : " ~ obj.base if obj.base }}
+{%- if not obj.is_declaration %} {
 {% set seq = namespace(next=0) -%}
 {% for name, value in obj.values -%}
   {%- set item = name if value == seq.next else "{} = {}".format(name, value) -%}
@@ -6,3 +7,4 @@ enum{{ " class" if obj.is_class }}{{ " __attribute__((aligned({})))".format(obj.
   {{ "{}{}".format(item, ",\n" if not loop.last else ",") | indent(4, first=True) }}
 {%- endfor %}
 }
+{%- endif -%}

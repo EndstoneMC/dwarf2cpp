@@ -49,7 +49,7 @@ def render_file(env: Environment, file: dict[int, list[Object]], cleanup: Callab
         objects = [obj for obj in objects if not obj.is_implicit]
         for i, obj in enumerate(objects):
             if i > 0:
-                text += "\n" if obj.template or obj.kind == "template" else " "
+                text += "\n" if obj.template or obj.kind == "template" or objects[i - 1].is_declaration else " "
             chain = obj.parent.chain if obj.parent else []
             text += switch_namespaces(env, opened, chain)
             opened = chain

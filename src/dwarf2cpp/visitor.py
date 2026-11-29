@@ -43,11 +43,13 @@ from .models import (
     apply_pattern,
 )
 from .post_process import (
+    ALIAS_TAGS,
     DW_CC_PASS_BY_VALUE,
     PARAMETER_TAGS,
     TypeNames,
     base_type,
     is_invented,
+    mentioned,
     special_member,
     specialization_name,
     spelled_argument,
@@ -99,7 +101,12 @@ NAMESPACE_MEMBER_TAGS = {
     "DW_TAG_imported_declaration",
 }
 
+MEMBER_TAGS = NAMESPACE_MEMBER_TAGS | {"DW_TAG_member"}
+
 RECORD_TAGS = {"DW_TAG_class_type", "DW_TAG_structure_type", "DW_TAG_union_type"}
+TYPE_TAGS = RECORD_TAGS | {"DW_TAG_enumeration_type"}
+RECORD_KINDS = {"DW_TAG_class_type": Class, "DW_TAG_structure_type": Struct, "DW_TAG_union_type": Union}
+ENUM_BASES = {1: "char", 2: "short", 4: "int", 8: "long long", 16: "__int128"}
 
 CHARACTER_PREFIXES = {
     (DW_ATE_SIGNED_CHAR, 1): "",
@@ -395,11 +402,59 @@ def is_thread_local(die: DWARFDie) -> bool:
 
 
 def is_forward_declaration(die: DWARFDie) -> bool:
-    return (
-        die.tag in RECORD_TAGS | {"DW_TAG_enumeration_type"}
-        and die.find("DW_AT_declaration") is not None
-        and die.find("DW_AT_signature") is None
-    )
+    return die.tag in TYPE_TAGS and die.find("DW_AT_declaration") is not None and die.find("DW_AT_signature") is None
+
+
+def namespace_scope(die: DWARFDie) -> str | None:
+    """The qualified name of a namespace or unit, or None inside a class or function. Each unit has its own unnamed
+    namespace."""
+    names = []
+    while die.parent is not None:
+        if die.tag != "DW_TAG_namespace":
+            return None
+        names.append(die.short_name or f"(anonymous namespace {die.unit.offset:#x})")
+        die = die.parent
+    return "::".join(reversed(names))
+
+
+def used_declarations(die: DWARFDie) -> list[DWARFDie]:
+    """The forward declarations whose names the declaration of die prints, in its members and parameters too."""
+    found = []
+    seen = set()
+    pending = [(die, True)]
+    while pending:
+        die, whole = pending.pop()
+        key = (die.unit.is_type_unit, die.offset, whole)
+        if key in seen:
+            continue
+        seen.add(key)
+
+        if is_forward_declaration(die):
+            found.append(die)
+        pending += [(other, False) for other in mentioned(die)]
+        if not whole:
+            if die.tag in TYPE_TAGS and die.short_name is None:
+                pending.append((die, True))
+            continue
+
+        if die.tag in ALIAS_TAGS and (value := die.find("DW_AT_type")) is not None:
+            pending.append((value.as_referenced_die(), False))
+        if (value := die.find("DW_AT_import")) is not None:
+            pending.append((value.as_referenced_die(), False))
+        for name in ("DW_AT_specification", "DW_AT_abstract_origin"):
+            if (value := die.find(name)) is not None:
+                pending.append((value.as_referenced_die(), True))
+
+        if die.tag == "DW_TAG_subprogram":
+            children = [c for c in die.children if c.tag == "DW_TAG_formal_parameter" or c.tag in PARAMETER_TAGS]
+        elif die.tag in TYPE_TAGS:
+            children = [
+                c for c in die.children if c.tag == "DW_TAG_inheritance" or (c.tag in MEMBER_TAGS and c.decl_line)
+            ]
+        else:
+            children = []
+        pending += [(child, True) for child in children]
+    return found
 
 
 def is_closure(die: DWARFDie) -> bool:
@@ -478,6 +533,9 @@ class Visitor:
         self._templates: dict[str | int, dict[int, list[Template]]] = defaultdict(lambda: defaultdict(list))
         self._types = {}
         self._layouts = {}
+        self._defined: set[str] = set()
+        self._declared_classes: dict[str, list[DWARFDie]] = defaultdict(list)
+        self._uses: dict[tuple[str, str], tuple[int, DWARFDie]] = {}
         self.type_names = TypeNames()
 
     @property
@@ -514,6 +572,8 @@ class Visitor:
 
             pbar.set_description_str(f"Visiting compile unit {main_file}")
             self.visit(cu_die)
+
+        self._add_declarations()
 
         for first, *others in self._functions.values():
             for other in others:
@@ -565,10 +625,12 @@ class Visitor:
 
     def _handle_unit(self, die: DWARFDie):
         """Visit a compile unit"""
+        scope = ""
         for child in die.children:
             if child.tag == "DW_TAG_namespace":
                 self.visit(child)
             elif child.tag in NAMESPACE_MEMBER_TAGS:
+                self._note_type(scope, child)
                 if is_forward_declaration(child):
                     continue
 
@@ -586,6 +648,7 @@ class Visitor:
                             self._add(decl_file, decl_line, template)
 
                     self._add(decl_file, decl_line, obj)
+                    self._note_uses(decl_file, decl_line, child)
 
             elif child.tag in {
                 "DW_TAG_base_type",
@@ -609,6 +672,7 @@ class Visitor:
     def visit_namespace(self, die: DWARFDie) -> None:
         """Visit a namespace"""
         namespace = Namespace(name=die.short_name)
+        scope = namespace_scope(die)
 
         for attribute in die.attributes:
             if attribute.name in {"DW_AT_decl_file", "DW_AT_decl_line"}:
@@ -633,6 +697,7 @@ class Visitor:
                 member.parent = namespace
 
             elif child.tag in NAMESPACE_MEMBER_TAGS:
+                self._note_type(scope, child)
                 if is_forward_declaration(child):
                     continue
 
@@ -653,6 +718,7 @@ class Visitor:
                             self._add(decl_file, decl_line, template)
 
                     self._add(decl_file, decl_line, member)
+                    self._note_uses(decl_file, decl_line, child)
             else:
                 self._unhandled_tag(die, child)
 
@@ -1190,6 +1256,69 @@ class Visitor:
             return
         lines.append(obj)
 
+    def _note_type(self, scope: str, die: DWARFDie) -> None:
+        if die.tag not in TYPE_TAGS or not die.short_name:
+            return
+
+        name = f"{scope}::{die.short_name}"
+        if not is_forward_declaration(die):
+            self._defined.add(name)
+        elif any(child.decl_line for child in die.children):
+            self._declared_classes[name].append(die)
+
+    def _note_uses(self, path: str, line: int, die: DWARFDie) -> None:
+        for declaration in used_declarations(die):
+            scope = namespace_scope(declaration.parent)
+            if scope is None or "<" in declaration.short_name:
+                continue
+
+            key = (path, f"{scope}::{declaration.short_name}")
+            if key not in self._uses or line < self._uses[key][0]:
+                self._uses[key] = (line, declaration)
+
+    def _add_declarations(self) -> None:
+        """Add the classes and enums that no visited unit defines: a class with members at its first member, any other
+        before its first use in each file."""
+        classes = {}
+        for name, dies in self._declared_classes.items():
+            if name in self._defined:
+                continue
+
+            locations = [
+                (path, child.decl_line)
+                for die in dies
+                for child in die.children
+                if child.decl_line and (path := self._decl_file(child)) and is_under(path, self._base_dir)
+            ]
+            if not locations:
+                continue
+
+            path, line = classes[name] = min(locations)
+            for die in dies:
+                self.visit(die)
+                struct = self._get(die)
+                struct.parent = self._get(die.parent)
+                struct.is_declaration_only = True
+                self._add(path, line, struct)
+                self._note_uses(path, line, die)
+
+        declarations = defaultdict(list)
+        for (path, name), (line, die) in sorted(self._uses.items()):
+            printed = classes.get(name)
+            if name in self._defined or (printed and printed[0] == path and printed[1] <= line):
+                continue
+
+            if die.tag == "DW_TAG_enumeration_type":
+                declaration = Enum(name=die.short_name, is_class=True, base=ENUM_BASES.get(byte_size(die)))
+            else:
+                declaration = RECORD_KINDS[die.tag](name=die.short_name)
+            declaration.is_declaration = True
+            declaration.parent = self._get(die.parent)
+            declarations[path, line].append(declaration)
+
+        for (path, line), objects in declarations.items():
+            self._files[path][line][:0] = objects
+
     def _register_template(self, key: str | int, lineno: int, template: Template) -> Template | None:
         if not template.declaration:
             return None
@@ -1349,19 +1478,7 @@ class Visitor:
         template_params = []
         linkage_names = set()
         for child in die.children:
-            if child.tag in {
-                "DW_TAG_typedef",
-                "DW_TAG_template_alias",
-                "DW_TAG_class_type",
-                "DW_TAG_enumeration_type",
-                "DW_TAG_union_type",
-                "DW_TAG_structure_type",
-                "DW_TAG_member",
-                "DW_TAG_variable",
-                "DW_TAG_subprogram",
-                "DW_TAG_imported_module",
-                "DW_TAG_imported_declaration",
-            }:
+            if child.tag in MEMBER_TAGS:
                 if is_forward_declaration(child) or not child.decl_line:
                     continue
 

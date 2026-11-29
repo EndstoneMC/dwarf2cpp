@@ -68,6 +68,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Dropped the trailing space after a declaration that a template follows on the next line
 - Read member offsets, byte sizes and array counts of 128 and more as unsigned, which printed false unnamed bitfields, a false `packed` and negative array sizes
 - Printed `_Complex` types with their element type, such as `_Complex double`, instead of as `complex`
+- Declared the classes, unions and enums that no unit defines before their first use in each file, and printed a class known only from its declaration with the members its call sites name
 
 ## [0.1.0] - 2026-05-16
 

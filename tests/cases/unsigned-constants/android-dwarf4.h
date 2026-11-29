@@ -34,5 +34,6 @@ Size255 *size_255;
 Size32768 *size_32768;
 Size4294967295 *size_4294967295;
 Sign sign;
+struct Incomplete;
 Incomplete *incomplete;
 unsigned long sizes();

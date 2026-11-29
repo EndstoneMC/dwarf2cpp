@@ -1,3 +1,7 @@
+// declaration only
+struct Base {
+    ~Base();
+};
 template<typename T>
 class Holder : public Base {
 public:
