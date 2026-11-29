@@ -36,7 +36,7 @@ template<typename F>
 struct Task;
 template<>
 struct Task<Owner::(lambda at case.cpp:8:31)> {
-    inline auto fn = [](int x) -> int {};
+    Owner::(lambda at case.cpp:8:31) fn;
     Task(const Owner::(lambda at case.cpp:8:31) &f);
     int run();
 };

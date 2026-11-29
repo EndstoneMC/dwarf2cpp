@@ -520,6 +520,11 @@ def is_closure(die: DWARFDie) -> bool:
     )
 
 
+def is_non_static_member(die: DWARFDie) -> bool:
+    """Is die a non-static data member? A static one is a declaration, and DWARF 5 tags it as a variable."""
+    return die.tag == "DW_TAG_member" and die.find("DW_AT_declaration") is None
+
+
 def in_template_specialization(die: DWARFDie) -> bool:
     parent = die.parent
     while parent is not None and parent.tag in RECORD_TAGS:
@@ -1394,12 +1399,11 @@ class Visitor:
         variable = Attribute(name=die.short_name)
         ty = die.find("DW_AT_type")
         ty = ty.as_referenced_die().resolve_type_unit_reference()
-        if ty.short_name is None and ty.tag in {
-            "DW_TAG_class_type",
-            "DW_TAG_union_type",
-            "DW_TAG_enumeration_type",
-            "DW_TAG_structure_type",
-        }:
+        if (
+            ty.short_name is None
+            and ty.tag in {"DW_TAG_class_type", "DW_TAG_union_type", "DW_TAG_enumeration_type", "DW_TAG_structure_type"}
+            and not (is_closure(ty) and is_non_static_member(die))
+        ):
             # this is an in-place declaration
             self.visit(ty)
             value = self._get(ty)
