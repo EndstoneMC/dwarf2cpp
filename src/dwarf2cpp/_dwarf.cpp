@@ -554,6 +554,16 @@ Returns:
                  }
                  return die;
              })
+        .def("get_type_size",
+             &llvm::DWARFDie::getTypeSize,
+             nb::arg("pointer_size"),
+             R"doc(Gets the type size (in bytes) for this DIE.
+
+Args:
+    pointer_size: The pointer size of the containing CU.
+
+Returns:
+    If this is a type DIE, or this DIE contains a DW_AT_type, the size of the type, otherwise None.)doc")
         .def("__hash__", &llvm::DWARFDie::getOffset)
         .def(nb::self == nb::self);
 
@@ -618,6 +628,12 @@ Returns:
                 return nb::int_(u.value());
             }
             throw nb::value_error("Invalid constant value");
+        })
+        .def("as_unsigned_constant", [](const llvm::DWARFFormValue &self) -> uint64_t {
+            if (auto u = self.getAsUnsignedConstant(); u) {
+                return u.value();
+            }
+            throw nb::value_error("Invalid unsigned constant value");
         });
 
     nb::class_<PyDWARFTypePrinter>(m, "DWARFTypePrinter")
