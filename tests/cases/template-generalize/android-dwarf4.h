@@ -24,10 +24,14 @@ struct Pair {
     };
     Node node;
 };
+extern template struct Pair<int, float>;
+extern template struct Pair<char, long>;
 template<typename K>
 struct Pair<K, K> {
     K both[2];
 };
+extern template struct Pair<int, int>;
+extern template struct Pair<char, char>;
 Pair<int, float> a;
 Pair<char, long> b;
 Pair<int, int> c;
@@ -60,6 +64,8 @@ union Slot {
     T value;
     unsigned char first;
 };
+extern template union Slot<int>;
+extern template union Slot<double>;
 Slot<int> si;
 Slot<double> sd;
 } // namespace store
@@ -75,5 +81,7 @@ struct Shapes {
     const T * const * both;
     void take(T &&, T * *);
 };
+extern template struct Shapes<int>;
+extern template struct Shapes<char>;
 Shapes<int> s1;
 Shapes<char> s2;

@@ -23,6 +23,8 @@ template<bool B = true, char C = 'a', Mode M = (Mode)1, short S = (short)-1, uns
 struct Values {
     int x;
 };
+extern template struct Values<>;
+extern template struct Values<false, 'z', (Mode)0, (short)2, 3UL>;
 Values<> defaults;
 Values<false, 'z', (Mode)0, (short)2, 3UL> chosen;
 template<int N>
@@ -36,6 +38,8 @@ template<int... Ns>
 struct Ints {
     int x;
 };
+extern template struct Ints<>;
+extern template struct Ints<1, 2, 3>;
 Ints<> no_ints;
 Ints<1, 2, 3> ints;
 template<typename... Ts>

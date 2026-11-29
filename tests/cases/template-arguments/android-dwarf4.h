@@ -9,6 +9,8 @@ template<typename T>
 struct Box {
     T value;
 };
+extern template struct Box<int>;
+extern template struct Box<float>;
 template<template<typename...> class... Ts>
 struct Pack; 
 template<>

@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 - Added `--strict` to stop at the first unhandled DWARF attribute or child tag, which is otherwise logged once and skipped
-- Rebuilt a class template with several specializations as one generalized definition
+- Rebuilt a class template with several specializations as one generalized definition, followed by an `extern template` declaration for each implicit instantiation
 - Declared a function template with the signature its linkage name mangles, so its parameters read `T` rather than one specialization's types
 
 ### Changed

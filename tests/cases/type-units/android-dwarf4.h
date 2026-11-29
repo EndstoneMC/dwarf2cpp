@@ -8,6 +8,8 @@ template<typename T>
 struct Box {
     T value;
 };
+extern template struct Box<int>;
+extern template struct Box<long>;
 enum class Kind {
     First,
     Second,

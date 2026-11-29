@@ -2,6 +2,9 @@ template<typename T>
 struct Box {
     T value;
 };
+extern template struct Box<int>;
+extern template struct Box<float>;
+extern template struct Box<int *>;
 template<typename T>
 using Boxed<int> = Box<int>; 
 template<typename T>

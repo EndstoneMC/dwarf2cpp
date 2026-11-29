@@ -663,6 +663,11 @@ class ClassTemplate:
             return generalizer
         return Generalizer([Param(p.name, p.kind, [p.values[i] for i in indices]) for p in generalizer.params])
 
+    def instantiation(self, instance: Instance) -> str:
+        """The explicit instantiation of instance, or for an implicit one the declaration that keeps it on record."""
+        keyword = "template" if is_explicit(instance) else "extern template"
+        return f"{keyword} {kind_of(instance.die)} {instance.text.removeprefix(self.scope)};"
+
     def render(self, term: Term, name: str = "") -> str:
         """The C++ declaration of `name` with type `term`."""
         return render(term, name, self)
@@ -899,9 +904,12 @@ def rebuild(index: Index) -> list[tuple[str, list[Instance], str | None]]:
     for (head, _), patterns in index.templates.items():
         order = sorted(patterns.values(), key=lambda instances: min(i.die.decl_line for i in instances))
         for position, instances in enumerate(order):
-            text = ClassTemplate(instances, position == 0, index).rebuild() if len(instances) > 1 else None
-            if text is not None:
-                text += "".join(f"\ntemplate {kind_of(i.die)} {i.text};" for i in explicit_instantiations(instances))
+            text = None
+            if len(instances) > 1:
+                template = ClassTemplate(instances, position == 0, index)
+                text = template.rebuild()
+                if text is not None:
+                    text += "".join(f"\n{template.instantiation(i)}" for i in instances)
             results.append((head, instances, text))
     return results
 
@@ -928,6 +936,7 @@ def apply(context: DWARFContext, get: Callable[[DWARFDie], Object | None]) -> No
                 other.is_implicit = True
 
 
-def explicit_instantiations(instances: list[Instance]) -> list[Instance]:
-    """Instantiations whose class line moved past its members' lines, to a `template struct X<...>;`."""
-    return [i for i in instances if (lines := pattern_lines(i.die)) and i.die.decl_line > lines[0]]
+def is_explicit(instance: Instance) -> bool:
+    """Did a `template struct X<...>;` move the class line past its members' lines?"""
+    lines = pattern_lines(instance.die)
+    return bool(lines) and instance.die.decl_line > lines[0]

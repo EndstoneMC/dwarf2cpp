@@ -4,6 +4,9 @@ template<typename T>
 struct allocator {
     int x;
 };
+extern template struct allocator<int>;
+extern template struct allocator<vector<int> >;
+extern template struct allocator<float>;
 template<typename C, typename Traits = char_traits<char>, typename Alloc = allocator<char>>
 struct basic_string; 
 template<>
@@ -15,6 +18,9 @@ struct vector {
     T * begin;
     Alloc alloc;
 };
+extern template struct vector<int, allocator<int> >;
+extern template struct vector<vector<int>, allocator<vector<int> > >;
+extern template struct vector<float, allocator<float> >;
 struct error_code {
     int value;
 };
@@ -25,6 +31,8 @@ template<typename T, unsigned long Extent = 18446744073709551615UL>
 struct span {
     T * data;
 };
+extern template struct span<int, 18446744073709551615UL>;
+extern template struct span<int, 4UL>;
 } // namespace gsl
 namespace glm {
 enum qualifier {
@@ -35,6 +43,8 @@ template<int L, typename T, qualifier Q = (qualifier)0>
 struct vec {
     T v[L];
 };
+extern template struct vec<2, int, (qualifier)0>;
+extern template struct vec<3, float, (qualifier)0>;
 struct Bounds {
     vec3 min;
     vec3 max;
@@ -57,6 +67,9 @@ template<typename T, int Capacity = 8>
 struct Buffer {
     T items[Capacity];
 };
+extern template struct Buffer<char, 8>;
+extern template struct Buffer<int, 8>;
+extern template struct Buffer<int, 4>;
 template<typename T>
 struct Outer; 
 template<>
