@@ -3,7 +3,7 @@ struct {
     int f(int a);
 };
 int local(int k);
-class {
+static class {
 public:
     int operator()(int d) const;
 } lambda;

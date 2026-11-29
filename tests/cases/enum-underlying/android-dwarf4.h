@@ -63,6 +63,6 @@ ScopedShort scoped_short;
 ScopedU64 scoped_u64;
 TypedefEnum typedef_enum;
 Host host;
-enum {
+static enum {
     AnonymousA = 7,
 } anonymous;

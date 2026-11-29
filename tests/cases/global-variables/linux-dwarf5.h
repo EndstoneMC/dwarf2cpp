@@ -2,7 +2,7 @@ int counter;
 const int limit = 10;
 const int answer = 42;
 const double pi = 3.14159;
-int hidden;
+static int hidden;
 int inline_var;
 int array[3];
 const char *name;

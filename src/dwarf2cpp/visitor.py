@@ -59,6 +59,10 @@ DW_ATE_SIGNED = 0x05
 DW_ATE_SIGNED_CHAR = 0x06
 DW_ATE_UNSIGNED_CHAR = 0x08
 DW_ATE_UTF = 0x10
+DW_OP_CONST4U = 0x0C
+DW_OP_CONST8U = 0x0E
+DW_OP_FORM_TLS_ADDRESS = 0x9B
+DW_OP_GNU_PUSH_TLS_ADDRESS = 0xE0
 
 NAMESPACE_MEMBER_TAGS = {
     "DW_TAG_typedef",
@@ -302,6 +306,37 @@ def in_unnamed_namespace(die: DWARFDie) -> bool:
             return True
         parent = parent.parent
     return False
+
+
+def is_static_variable(die: DWARFDie) -> bool:
+    if die.find("DW_AT_external") is not None or in_unnamed_namespace(die):
+        return False
+
+    tags = set()
+    ty = die.find("DW_AT_type")
+    while ty is not None:
+        ty = ty.as_referenced_die().resolve_type_unit_reference()
+        tags.add(ty.tag)
+        if ty.tag not in {"DW_TAG_typedef", "DW_TAG_array_type", "DW_TAG_const_type", "DW_TAG_volatile_type"}:
+            break
+        ty = ty.find("DW_AT_type")
+    if "DW_TAG_const_type" in tags and "DW_TAG_volatile_type" not in tags:
+        return False
+    if tags & {"DW_TAG_reference_type", "DW_TAG_rvalue_reference_type"}:
+        return die.find("DW_AT_location") is not None
+    return True
+
+
+def is_thread_local(die: DWARFDie) -> bool:
+    location = die.find("DW_AT_location")
+    if location is None or location.form != "DW_FORM_exprloc":
+        return False
+    expression = location.as_block()
+    offset_sizes = {DW_OP_CONST4U: 4, DW_OP_CONST8U: 8}
+    if not expression or expression[0] not in offset_sizes:
+        return False
+    operation = 1 + offset_sizes[expression[0]]
+    return len(expression) > operation and expression[operation] in {DW_OP_FORM_TLS_ADDRESS, DW_OP_GNU_PUSH_TLS_ADDRESS}
 
 
 def in_unnameable_scope(die: DWARFDie) -> bool:
@@ -630,6 +665,20 @@ class Visitor:
 
     def visit_variable(self, die: DWARFDie) -> None:
         self._handle_attribute(die)
+
+        declaration = die
+        if spec := die.find("DW_AT_specification"):
+            declaration = spec.as_referenced_die()
+            if is_thread_local(die):
+                self.visit(declaration)
+
+        variable = self._get(declaration)
+        if variable is None:
+            return
+        if is_thread_local(die):
+            variable.is_thread_local = True
+        if declaration == die and die.parent.tag not in RECORD_TAGS and is_static_variable(die):
+            variable.is_static = True
 
     def visit_member(self, die: DWARFDie) -> None:
         self._handle_attribute(die)

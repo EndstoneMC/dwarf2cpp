@@ -34,9 +34,9 @@ struct Hidden {
     int h;
 };
 } // namespace anonymous
-struct {
+static struct {
     int unnamed_member;
 } unnamed_global;
 Outer outer;
 Value value;
-(anonymous namespace)::Hidden hidden;
+static (anonymous namespace)::Hidden hidden;

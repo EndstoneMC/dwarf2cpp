@@ -1,6 +1,7 @@
 {{- "template<>\n" if obj.template -}}
 {%- for unnamed in obj.padding -%}{{ unnamed }}; {% endfor -%}
 {{- "static " if obj.is_static -}}
+{{- "thread_local " if obj.is_thread_local -}}
 {{- "inline " if obj.is_inline -}}
 {{- "constexpr " if obj.is_constexpr -}}
 {{- "alignas({}) ".format(obj.alignment) if obj.alignment -}}

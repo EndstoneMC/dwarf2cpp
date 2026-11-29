@@ -62,6 +62,7 @@ class Attribute(Object):
     bit_size: int | None = None
     padding: list[str] = field(default_factory=list)
     is_static: bool = False
+    is_thread_local: bool = False
     is_inline: bool = False
     is_constexpr: bool = False
 
@@ -79,6 +80,7 @@ class Attribute(Object):
         self.bit_size = self.bit_size or other.bit_size
         self.padding = self.padding or other.padding
         self.is_static = self.is_static or other.is_static
+        self.is_thread_local = self.is_thread_local or other.is_thread_local
         self.is_inline = self.is_inline or other.is_inline
         self.is_constexpr = self.is_constexpr or other.is_constexpr
         return True
