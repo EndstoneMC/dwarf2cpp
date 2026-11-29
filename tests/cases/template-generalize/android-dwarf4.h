@@ -87,7 +87,7 @@ Shapes<int> s1;
 Shapes<char> s2;
 template<typename T>
 struct Lanes {
-    float wide[4];
+    __attribute__((__vector_size__(4 * sizeof(float)))) float wide;
     T tag;
 };
 extern template struct Lanes<int>;

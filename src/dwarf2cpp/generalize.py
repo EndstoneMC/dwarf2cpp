@@ -124,7 +124,7 @@ class TermReader:
         if tag in TYPE_OPERATORS:
             return Term(TYPE_OPERATORS[tag], args=(self.read(self.type_of(die)),), text=printed(die))
 
-        if tag == "DW_TAG_array_type":
+        if tag == "DW_TAG_array_type" and not die.find("DW_AT_GNU_vector"):
             return self.read_array(die)
 
         if tag == "DW_TAG_subroutine_type":
