@@ -56,3 +56,13 @@ template <typename... A>
 int forward_all(const A&... args) { return sizeof...(args); }
 
 template int forward_all<int, char>(const int&, const char&);
+
+template <typename T>
+void keep(T *const slot, const T *view, T (*make)(T), T (&rows)[3]) {}
+
+template void keep<int>(int *const, const int *, int (*)(int), int (&)[3]);
+
+template <typename T>
+T *first(T *values) { return values; }
+
+template int *first<int>(int *);

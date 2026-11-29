@@ -40,3 +40,11 @@ template<typename... A>
 int forward_all(A const&... args); 
 template<>
 int forward_all<int, char>(const int &args, const char &args);
+template<typename T>
+void keep(T*slot, T const*view, int (*make)(int), int (&rows)[3]); 
+template<>
+void keep<int>(int *const slot, const int *view, int (*make)(int), int (&rows)[3]);
+template<typename T>
+T*first(T*values); 
+template<>
+int *first<int>(int *values);
