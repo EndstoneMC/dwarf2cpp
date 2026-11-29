@@ -1217,7 +1217,8 @@ class Visitor:
                 self.visit(template_param)
                 variable.template.parameters.append(self._get(template_param))
 
-        if variable.default_value is not None and die.parent.tag in {
+        is_lambda = isinstance(variable.type, Struct) and variable.type.call_operator is not None
+        if (variable.default_value is not None or is_lambda) and die.parent.tag in {
             "DW_TAG_class_type",
             "DW_TAG_structure_type",
             "DW_TAG_union_type",
@@ -1355,6 +1356,9 @@ class Visitor:
                 case _:
                     self._unhandled_tag(die, child)
 
+        if struct.is_closure:
+            self._rebuild_lambda(die, struct)
+
         if template_params:
             struct.name = unqualified_name(die)
             declaration = copy.copy(struct)
@@ -1368,6 +1372,25 @@ class Visitor:
             for template_param in template_params:
                 self.visit(template_param)
                 struct.template.parameters.append(self._get(template_param))
+
+    def _rebuild_lambda(self, die: DWARFDie, closure: Struct) -> None:
+        calls = [child for child in die.children if (child.short_name or "").startswith("operator()")]
+        fields = [child for child in die.children if child.tag == "DW_TAG_member"]
+        if len(calls) != 1 or calls[0].short_name != "operator()" or any(not field.short_name for field in fields):
+            return
+        if any(child.tag in PARAMETER_TAGS for child in calls[0].children):
+            return
+        if (call := self._get(calls[0])) is None:
+            return
+
+        for field in fields:
+            ty = field.find("DW_AT_type").as_referenced_die()
+            if field.short_name == "this":
+                closure.captures.append("this" if ty.tag == "DW_TAG_pointer_type" else "*this")
+            else:
+                prefix = "&" if ty.tag == "DW_TAG_reference_type" else ""
+                closure.captures.append(f"/* {self._resolve_type(ty)} */ {prefix}{field.short_name}")
+        closure.call_operator = call
 
     def _constant(self, value: DWARFFormValue, ty: DWARFDie) -> int | str:
         base = base_type(ty)

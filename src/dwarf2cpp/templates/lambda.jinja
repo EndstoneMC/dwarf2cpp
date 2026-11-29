@@ -1,0 +1,15 @@
+{%- set call = obj.call_operator -%}
+[{{ obj.captures | join(", ") }}](
+{%- for parameter in call.parameters if parameter.name != "this" -%}
+  {%- if parameter.kind.value == "positional" -%}
+    {{ parameter.type | insert_name(parameter.name) }}
+  {%- elif parameter.kind.value == "variadic" -%}
+    ...
+  {%- endif -%}
+  {{- ", " if not loop.last -}}
+{%- endfor -%}
+)
+{{- " static" if call.is_static -}}
+{{- " mutable" if not call.is_static and not call.is_const -}}
+{{- " -> " ~ call.returns if call.returns and call.returns != "void" -}}
+{{- " {}" -}}

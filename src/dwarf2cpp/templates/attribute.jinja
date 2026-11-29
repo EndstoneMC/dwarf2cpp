@@ -11,7 +11,7 @@
 {%- elif obj.type.is_closure -%}
   {{ "auto " ~ obj.name ~ " = " }}
   {%- with obj = obj.type -%}
-    {%- include "{}.jinja".format(obj.kind) with context -%}
+    {%- include "lambda.jinja" if obj.call_operator else "class.jinja" -%}
   {%- endwith -%}
 {%- else -%}
   {%- with obj = obj.type -%}

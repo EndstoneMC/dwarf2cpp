@@ -52,7 +52,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Printed GNU vector types with `__attribute__((__vector_size__))` instead of as arrays
 - Printed `wchar_t`, `char8_t`, `char16_t` and `char32_t` template arguments, which were left empty
 - Printed `static` and `thread_local` on namespace-scope variables and `thread_local` on static data members
-- Printed a lambda's closure as a comment in its variable's initializer, as in `auto add = /* class { ... } */;`
+- Rebuilt a lambda's closure as a lambda expression with its captures and signature, as in `auto add = [](int a, int b) -> int {};`, instead of as an unnamed class
 - Named function and alias template specializations with their template arguments when built with `-gsimple-template-names`
 - Printed `static` on internal free functions and `extern "C"` on functions with C language linkage
 

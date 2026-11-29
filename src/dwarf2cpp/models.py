@@ -150,6 +150,8 @@ class Struct(Object):
     members: dict[int, list[Object]] = field(default_factory=lambda: defaultdict(list))
     alignment: int | None = None
     is_closure: bool = False
+    call_operator: Function | None = None
+    captures: list[str] = field(default_factory=list)
 
     def merge(self, other: Object) -> bool:
         if not isinstance(other, Struct):

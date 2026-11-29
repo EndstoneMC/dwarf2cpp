@@ -1,48 +1,15 @@
 int sink(int);
 int global;
-static auto by_value = /* class {
-    int n;
-
-public:
-    int operator()() const;
-} */;
-static auto by_reference = /* class {
-    int &r;
-
-public:
-    int operator()() const;
-} */;
-static auto with_mutable = /* class {
-    int n;
-
-public:
-    int operator()();
-} */;
-static auto no_result = /* class {
-public:
-    void operator()(int a, int b) const;
-} */;
-auto made = /* class {
-    int x; int &y;
-
-public:
-    int operator()(int z) const;
-} */;
+static auto by_value = [/* int */ n]() -> int {};
+static auto by_reference = [/* int & */ &r]() -> int {};
+static auto with_mutable = [/* int */ n]() mutable -> int {};
+static auto no_result = [](int a, int b) {};
+auto made = [/* int */ x, /* int & */ &y](int z) -> int {};
 struct Widget {
     int value;
     class copier();
 };
 Widget widget;
-auto widget_getter = /* class {
-    Widget *this;
-
-public:
-    int operator()() const;
-} */;
-auto widget_copier = /* class {
-    Widget this;
-
-public:
-    int operator()() const;
-} */;
+auto widget_getter = [this]() -> int {};
+auto widget_copier = [*this]() -> int {};
 int use(int k);

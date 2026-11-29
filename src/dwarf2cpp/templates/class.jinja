@@ -1,3 +1,3 @@
 {{- "/* " if obj.is_closure -}}
-{%- include "struct.jinja" -%}
+{%- include "lambda.jinja" if obj.call_operator else "struct.jinja" -%}
 {{- " */" if obj.is_closure -}}
