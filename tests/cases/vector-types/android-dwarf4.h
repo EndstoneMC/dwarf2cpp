@@ -1,17 +1,17 @@
-using float4 = float[4];
-using float3 = float[3];
+using float4 = __attribute__((__vector_size__(4 * sizeof(float)))) float;
+using float3 = __attribute__((__vector_size__(3 * sizeof(float)))) float;
 struct Vectors {
     char c;
-    float plain[4];
+    __attribute__((__vector_size__(4 * sizeof(float)))) float plain;
     float4 named;
-    const float (*pointer_to_const)[4];
-    float (*pointer)[4];
-    float array[2][4];
-    float (*pointer_to_array)[2][4];
-    int ints[2];
-    double wide[4];
+    const __attribute__((__vector_size__(4 * sizeof(float)))) float *pointer_to_const;
+    __attribute__((__vector_size__(4 * sizeof(float)))) float *pointer;
+    __attribute__((__vector_size__(4 * sizeof(float)))) float array[2];
+    __attribute__((__vector_size__(4 * sizeof(float)))) float (*pointer_to_array)[2];
+    __attribute__((__vector_size__(2 * sizeof(int)))) int ints;
+    __attribute__((__vector_size__(4 * sizeof(double)))) double wide;
     float3 padded;
-    float unnamed_padded[3];
+    __attribute__((__vector_size__(3 * sizeof(float)))) float unnamed_padded;
 };
 Vectors vectors;
-float4 scale(float4 v, float w[4]);
+float4 scale(float4 v, __attribute__((__vector_size__(4 * sizeof(float)))) float w);

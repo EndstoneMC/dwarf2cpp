@@ -28,7 +28,7 @@ struct Declarators {
     _Atomic(int *) atp;
     const char *const *ppc;
     int arr2[2][3];
-    float vec[4];
+    __attribute__((__vector_size__(4 * sizeof(float)))) float vec;
     std::nullptr_t np;
     __int128 i128;
     void (*nfp)(int);

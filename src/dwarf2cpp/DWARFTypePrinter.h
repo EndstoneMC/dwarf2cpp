@@ -198,7 +198,8 @@ template <typename DieType>
 bool DWARFTypePrinter<DieType>::needsParens(DieType D) {
   D = skipQualifiers(D);
   return D && (D.getTag() == dwarf::DW_TAG_subroutine_type ||
-               D.getTag() == dwarf::DW_TAG_array_type);
+               (D.getTag() == dwarf::DW_TAG_array_type &&
+                !D.find(dwarf::DW_AT_GNU_vector)));
 }
 
 template <typename DieType>
@@ -240,6 +241,16 @@ DieType DWARFTypePrinter<DieType>::appendUnqualifiedNameBefore(
     break;
   }
   case dwarf::DW_TAG_array_type: {
+    if (D.find(dwarf::DW_AT_GNU_vector)) {
+      OS << "__attribute__((__vector_size__(";
+      for (const DieType &C : D.children())
+        if (std::optional<typename DieType::DWARFFormValue> CountV =
+                C.find(dwarf::DW_AT_count))
+          OS << CountV->getAsUnsignedConstant().value_or(0);
+      OS << " * sizeof(";
+      appendQualifiedName(Inner());
+      OS << ")))) ";
+    }
     appendQualifiedNameBefore(Inner());
     break;
   }
@@ -357,7 +368,8 @@ void DWARFTypePrinter<DieType>::appendUnqualifiedNameAfter(
     break;
   }
   case dwarf::DW_TAG_array_type: {
-    appendArrayType(D);
+    if (!D.find(dwarf::DW_AT_GNU_vector))
+      appendArrayType(D);
     appendUnqualifiedNameAfter(Inner, detail::resolveReferencedType(Inner));
     break;
   }
