@@ -24,7 +24,7 @@ template<>
 int size_of<Box>;
 int use();
 template<typename T>
-Box<int> boxed; 
+Box<T> boxed; 
 template<>
 Box<int> boxed<int>; 
 template<>
@@ -37,7 +37,7 @@ Box<int> *use_boxed();
 Box<float> *use_boxed_float();
 Box<int> *use_boxed_ptr();
 template<typename T>
-const int zero; 
+const T zero; 
 template<>
 const int zero<int> = 0; 
 template<>
