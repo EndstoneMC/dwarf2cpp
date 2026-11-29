@@ -36,3 +36,13 @@ Box<int> *boxed_ptr<int>;
 Box<int> *use_boxed();
 Box<float> *use_boxed_float();
 Box<int> *use_boxed_ptr();
+template<typename T>
+const int zero; 
+template<>
+const int zero<int> = 0; 
+template<>
+const double zero<double> = 0.0;
+struct Limits {
+    static const int max_value = 100;
+};
+int use_zero();

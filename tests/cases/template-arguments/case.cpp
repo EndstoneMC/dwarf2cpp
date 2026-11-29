@@ -45,3 +45,13 @@ Box<int>* use_boxed_ptr()
 {
     return boxed_ptr<int>;
 }
+
+template <typename T>
+constexpr T zero = T(0);
+
+struct Limits {
+    template <typename T>
+    static constexpr T max_value = T(100);
+};
+
+int use_zero() { return zero<int> + (int)zero<double> + Limits::max_value<int> + (int)Limits::max_value<long>; }
