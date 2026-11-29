@@ -37,6 +37,11 @@ def unqualify(text: str, scope: str) -> str:
     return re.sub(rf"(?<![\w:]){re.escape(scope)}", "", text)
 
 
+def drop_unnamed_namespaces(text: str) -> str:
+    text = re.sub(r"^using \(anonymous namespace\)::", "using ::", text)
+    return text.replace("(anonymous namespace)::", "")
+
+
 def render_file(env: Environment, file: dict[int, list[Object]], cleanup: Callable[[str], str]) -> str:
     text = ""
     opened: list[Namespace] = []
@@ -52,7 +57,7 @@ def render_file(env: Environment, file: dict[int, list[Object]], cleanup: Callab
             declaration = cleanup(env.get_template(f"{obj.kind}.jinja").render(obj=obj))
             if obj.parent and obj.kind != "imported_declaration":
                 declaration = unqualify(declaration, cleanup(f"{obj.parent.qualified_name}::"))
-            text += declaration
+            text += drop_unnamed_namespaces(declaration)
             text += "; " if i < len(objects) - 1 else ";\n"
 
     return text + switch_namespaces(env, opened, [])

@@ -39,4 +39,4 @@ static struct {
 } unnamed_global;
 Outer outer;
 Value value;
-static (anonymous namespace)::Hidden hidden;
+static Hidden hidden;

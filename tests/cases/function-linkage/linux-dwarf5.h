@@ -18,7 +18,7 @@ struct Hidden {
 template<typename T>
 int pick(T t); 
 template<>
-int pick<(anonymous namespace)::Hidden>((anonymous namespace)::Hidden t); 
+int pick<Hidden>(Hidden t); 
 template<>
 int pick<int>(int t);
 int main();
