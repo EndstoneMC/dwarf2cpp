@@ -56,7 +56,7 @@ struct span<int, 4UL> {
 } // namespace gsl
 namespace glm {
 enum qualifier {
-    packed_highp = 0,
+    packed_highp,
     defaultp = 0,
 };
 template<int L, typename T, qualifier Q = (qualifier)0>

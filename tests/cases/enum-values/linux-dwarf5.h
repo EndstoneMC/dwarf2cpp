@@ -1,14 +1,14 @@
 enum Gap {
-    GapA = 0,
+    GapA,
     GapB = 5,
-    GapC = 6,
+    GapC,
     GapD = 5,
-    GapE = 6,
+    GapE,
 };
 enum class Flags : unsigned int {
-    None = 0,
-    One = 1,
-    Two = 2,
+    None,
+    One,
+    Two,
     Four = 4,
     Eight = 8,
 };
@@ -20,8 +20,8 @@ enum Countdown {
 };
 enum Signed {
     SignedA = -2,
-    SignedB = -1,
-    SignedC = 0,
+    SignedB,
+    SignedC,
     SignedD = -1,
 };
 Gap gap;

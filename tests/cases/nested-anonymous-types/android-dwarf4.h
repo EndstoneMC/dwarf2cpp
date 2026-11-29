@@ -3,12 +3,12 @@ struct Outer {
         int value;
     };
     enum Color {
-        Red = 0,
-        Green = 1,
+        Red,
+        Green,
     };
     enum class Shape : char {
-        Circle = 0,
-        Square = 1,
+        Circle,
+        Square,
     };
     union {
         int as_int;

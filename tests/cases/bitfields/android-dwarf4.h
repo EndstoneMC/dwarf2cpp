@@ -1,7 +1,7 @@
 enum Mode : unsigned char {
-    Off = 0,
-    On = 1,
-    Auto = 2,
+    Off,
+    On,
+    Auto,
 };
 struct Flags {
     unsigned int a : 1;

@@ -1,6 +1,6 @@
 enum class Mode {
-    off = 0,
-    on = 1,
+    off,
+    on,
 };
 struct Widget {
     int get();

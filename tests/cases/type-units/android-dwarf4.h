@@ -15,8 +15,8 @@ struct Box<int> {
     int value;
 };
 enum class Kind {
-    First = 0,
-    Second = 1,
+    First,
+    Second,
 };
 struct Plain {
     int a;
