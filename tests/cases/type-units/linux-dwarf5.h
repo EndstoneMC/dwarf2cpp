@@ -2,7 +2,17 @@
 namespace lib {
 struct VBase {
     int vb;
-    virtual ~VBase(); virtual ~VBase();
+    virtual ~VBase();
+};
+template<typename T>
+struct Box; 
+template<>
+struct Box<long> {
+    long value;
+}; 
+template<>
+struct Box<int> {
+    int value;
 };
 enum class Kind {
     First = 0,
@@ -11,7 +21,7 @@ enum class Kind {
 struct Plain {
     int a;
     Box<int> b;
-    void method(); void method();
+    void method();
 };
 struct Holder : virtual VBase {
     struct Inner {

@@ -158,14 +158,14 @@ class Visitor:
         Returns:
             List of files
         """
-        for i, tu in tqdm(
-            enumerate(self.context.types_section_units),
+        type_units = [unit for unit in self.context.info_section_units if unit.is_type_unit]
+        type_units += self.context.types_section_units
+        for tu in tqdm(
+            type_units,
             desc="Visiting type units",
-            total=self.context.num_type_units,
             bar_format="[{n_fmt}/{total_fmt}] {desc} [{elapsed}, {rate_fmt}]",
         ):
-            tu_die = tu.unit_die
-            self.visit(tu_die)
+            self.visit(tu.unit_die)
 
         for i, cu in (
             pbar := tqdm(
@@ -388,10 +388,10 @@ class Visitor:
         self._handle_struct(die, Class)
 
     def visit_enumeration_type(self, die: DWARFDie) -> None:
-        if die.find("DW_AT_signature"):
-            sig = die.resolve_type_unit_reference()
-            self.visit(sig)
-            enum = copy.copy(self._get(sig))
+        definition = die.resolve_type_unit_reference()
+        if definition != die:
+            self.visit(definition)
+            enum = self._get(definition)
         else:
             enum = Enum(name=die.short_name)
 
@@ -834,6 +834,8 @@ class Visitor:
 
     def _add(self, filepath: str, lineno: int, obj: Object) -> None:
         lines = self._files[filepath][lineno]
+        if any(existing is obj for existing in lines):
+            return
 
         if len(lines) < 8:
             lines.append(obj)
@@ -969,15 +971,12 @@ class Visitor:
         self._set(die, variable)
 
     def _handle_struct(self, die: DWARFDie, ty: typing.Type[Class | Struct | Union]) -> None:
-        signature = die.find("DW_AT_signature")
-        if signature is not None:
-            signature = die.resolve_type_unit_reference()
-            self.visit(signature)
-            declaration = self._get(signature)
-            assert declaration is not None, "Expected valid declaration"
-            struct = copy.deepcopy(declaration)
+        definition = die.resolve_type_unit_reference()
+        if definition != die:
+            self.visit(definition)
+            struct: Class | Struct | Union = self._get(definition)
         else:
-            struct: Class | Struct | Union = ty(name=die.short_name)
+            struct = ty(name=die.short_name)
 
         access = AccessAttribute.PRIVATE if isinstance(struct, Class) else AccessAttribute.PUBLIC
 
@@ -991,7 +990,7 @@ class Visitor:
                 "DW_AT_declaration",
                 "DW_AT_containing_type",
                 "DW_AT_export_symbols",
-                "DW_AT_signature",  # used by DWARFv4, removed in DWARFv5
+                "DW_AT_signature",
             }:
                 continue
 
@@ -1050,8 +1049,11 @@ class Visitor:
                     if template.access is None:
                         template.access = access
 
-                    if template := self._register_template(die.offset, child.decl_line, template):
+                    if template := self._register_template(definition.offset, child.decl_line, template):
                         lines.append(template)
+
+                if definition != die and any(existing is member or existing.merge(member) for existing in lines):
+                    continue
 
                 lines.append(member)
                 continue

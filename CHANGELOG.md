@@ -30,6 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Printed function template specializations as `template<>` specializations of a primary declaration
 - Printed one primary declaration for a class template that also has an empty-pack specialization
 - Stopped crashing on alias templates built with `-gtemplate-alias`
+- Read DWARF 5 type units, and stopped repeating the members of their skeleton declarations
 
 ## [0.1.0] - 2026-05-16
 
