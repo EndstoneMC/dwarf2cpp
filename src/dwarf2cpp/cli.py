@@ -6,12 +6,43 @@ from jinja2 import Environment, FileSystemLoader
 from tqdm import tqdm
 
 from ._dwarf import DWARFContext
-from .filters import do_insert_name, do_ns_actions, do_ns_chain
+from .filters import do_insert_name
+from .models import Namespace, Object
 from .post_process import cleanup
 from .visitor import Visitor
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("dwarf2cpp")
+
+
+def switch_namespaces(env: Environment, opened: list[Namespace], chain: list[Namespace]) -> str:
+    i = 0
+    while i < len(opened) and i < len(chain):
+        if (opened[i].name, opened[i].is_inline) != (chain[i].name, chain[i].is_inline):
+            break
+        i += 1
+
+    closes = [env.get_template("namespace_close.jinja").render(ns=ns) for ns in reversed(opened[i:])]
+    opens = [env.get_template("namespace_open.jinja").render(ns=ns) for ns in chain[i:]]
+    return "".join(closes + opens)
+
+
+def render_file(env: Environment, file: dict[int, list[Object]]) -> str:
+    text = ""
+    opened: list[Namespace] = []
+    for _, objects in sorted(file.items()):
+        objects = [obj for obj in objects if not obj.is_implicit]
+        for i, obj in enumerate(objects):
+            chain = obj.parent.chain if obj.parent else []
+            text += switch_namespaces(env, opened, chain)
+            opened = chain
+
+            if i > 0 and (obj.template or obj.kind == "template"):
+                text += "\n"
+            text += env.get_template(f"{obj.kind}.jinja").render(obj=obj)
+            text += "; " if i < len(objects) - 1 else ";\n"
+
+    return text + switch_namespaces(env, opened, [])
 
 
 @click.command()
@@ -33,12 +64,10 @@ def main(path: Path, base_dir: str, output_path: Path | None):
 
     template_dir = Path(__file__).parent / "templates"
     env = Environment(loader=FileSystemLoader(template_dir), keep_trailing_newline=True)
-    env.filters["ns_chain"] = do_ns_chain
-    env.filters["ns_actions"] = do_ns_actions
     env.filters["insert_name"] = do_insert_name
 
     for rel_path, file in (pbar := tqdm(visitor.files)):
-        result = env.get_template("file.jinja").render(file=file)
+        result = render_file(env, file)
         result = cleanup(result)
         output_file = output_path / rel_path
         output_file.parent.mkdir(parents=True, exist_ok=True)

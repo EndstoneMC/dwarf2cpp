@@ -13,6 +13,7 @@ class Object:
     name: str
     parent: "Namespace | Object | None" = field(default=None, compare=False)
     is_hidden: bool = False  # should this object be hidden from the final result?
+    is_implicit: bool = field(default=False, compare=False)
     is_declaration: bool = False
     access: AccessAttribute | None = None
     template: "Template | None" = field(default=None, compare=False)
@@ -26,6 +27,10 @@ class Namespace:
     name: str
     parent: "Namespace | None" = None
     is_inline: bool = False
+
+    @property
+    def chain(self) -> list["Namespace"]:
+        return [*self.parent.chain, self] if self.parent else [self]
 
     @property
     def qualified_name(self) -> str:
