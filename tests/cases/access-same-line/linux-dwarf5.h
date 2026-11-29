@@ -1,10 +1,24 @@
 class SameLine {
 public:
-    int a; int b; int c;
-    void f(); void g();
+    int a;
+
+private:
+    int b;
+
+protected:
+    int c;
+
+public:
+    void f();
+
+private:
+    void g();
 };
 struct Mixed {
-    int x; int y;
+    int x;
+
+private:
+    int y;
 };
 class NestedEnum {
 public:
@@ -17,7 +31,6 @@ public:
     } anon;
 };
 class TypedefEnum {
-
 public:
     typedef enum {
         Low,

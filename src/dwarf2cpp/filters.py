@@ -1,5 +1,7 @@
 import functools
 
+from .models import Object
+
 
 @functools.cache
 def do_insert_name(tp: str | tuple[str, str], name: str):
@@ -16,3 +18,18 @@ def do_insert_name(tp: str | tuple[str, str], name: str):
         return tp
 
     return f"{tp} {name}"
+
+
+def do_access_runs(members: list[Object]) -> list[tuple[str, list[Object]]]:
+    runs = []
+    for member in members:
+        if member.is_implicit:
+            continue
+
+        access = member.access.name.lower()
+        if runs and runs[-1][0] == access:
+            runs[-1][1].append(member)
+        else:
+            runs.append((access, [member]))
+
+    return runs

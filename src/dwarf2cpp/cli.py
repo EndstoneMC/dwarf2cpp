@@ -8,7 +8,7 @@ from jinja2 import Environment, FileSystemLoader
 from tqdm import tqdm
 
 from ._dwarf import DWARFContext
-from .filters import do_insert_name
+from .filters import do_access_runs, do_insert_name
 from .models import Namespace, Object
 from .visitor import Visitor
 
@@ -73,6 +73,7 @@ def main(path: Path, base_dir: str, output_path: Path | None):
     template_dir = Path(__file__).parent / "templates"
     env = Environment(loader=FileSystemLoader(template_dir), keep_trailing_newline=True)
     env.filters["insert_name"] = do_insert_name
+    env.filters["access_runs"] = do_access_runs
 
     for rel_path, file in (pbar := tqdm(visitor.files)):
         result = render_file(env, file, visitor.type_names.cleanup)
