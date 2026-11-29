@@ -39,3 +39,10 @@ lib::VBase vbase;
 lib::Shared shared;
 // ---- other.cpp
 void lib::Shared::touch();
+// ---- shared.h
+namespace lib {
+struct Shared {
+    int s;
+    void touch();
+};
+} // namespace lib

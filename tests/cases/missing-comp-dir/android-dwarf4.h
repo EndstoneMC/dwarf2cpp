@@ -1,1 +1,5 @@
-// AttributeError: 'NoneType' object has no attribute 'replace'
+// ---- absolute.h
+struct Absolute {
+    int a;
+};
+Absolute absolute;

@@ -1,5 +1,6 @@
 import copy
 import logging
+import ntpath
 import posixpath
 import struct
 import typing
@@ -13,6 +14,7 @@ from ._dwarf import (
     DWARFContext,
     DWARFDie,
     DWARFTypePrinter,
+    DWARFUnit,
     VirtualityAttribute,
 )
 from .models import (
@@ -99,6 +101,26 @@ def implicit_enum_base(enum: Enum) -> str | None:
     return "int" if min(values) >= -(2**31) and max(values) < 2**31 else None
 
 
+def is_absolute(path: str) -> bool:
+    return posixpath.isabs(path) or ntpath.isabs(path)
+
+
+def is_under(path: str, directory: str) -> bool:
+    return path == directory or path.startswith(directory.rstrip("/") + "/")
+
+
+def normalize_path(path: str, directory: str | None = None) -> str:
+    path = path.replace("\\", "/")
+    if directory and not is_absolute(path):
+        path = posixpath.join(directory.replace("\\", "/"), path)
+    return posixpath.normpath(path)
+
+
+def line_table_offset(unit: DWARFUnit) -> int | None:
+    stmt_list = unit.unit_die.find("DW_AT_stmt_list")
+    return stmt_list.as_section_offset() if stmt_list is not None else None
+
+
 def positional(function: Function) -> list[Parameter]:
     return [parameter for parameter in function.parameters if parameter.kind == ParameterKind.POSITIONAL]
 
@@ -142,7 +164,8 @@ class Visitor:
     def __init__(self, context: DWARFContext, base_dir: str):
         self.context = context
         self._files: dict[str, dict[int, list[Object]]] = defaultdict(lambda: defaultdict(list))
-        self._base_dir = base_dir
+        self._base_dir = normalize_path(base_dir)
+        self._line_table_dirs: dict[int, str] = {}
         self._objects = {}
         self._functions: dict[str | tuple[int, str], list[Function]] = defaultdict(list)
         self._templates: dict[str | int, dict[int, list[Template]]] = defaultdict(lambda: defaultdict(list))
@@ -160,6 +183,12 @@ class Visitor:
         """
         type_units = [unit for unit in self.context.info_section_units if unit.is_type_unit]
         type_units += self.context.types_section_units
+        compile_units = list(self.context.compile_units)
+        if type_units:
+            for cu in compile_units:
+                if cu.compilation_dir and (offset := line_table_offset(cu)) is not None:
+                    self._line_table_dirs[offset] = cu.compilation_dir
+
         for tu in tqdm(
             type_units,
             desc="Visiting type units",
@@ -167,22 +196,15 @@ class Visitor:
         ):
             self.visit(tu.unit_die)
 
-        for i, cu in (
-            pbar := tqdm(
-                enumerate(self.context.compile_units),
-                total=self.context.num_compile_units,
-                bar_format="[{n_fmt}/{total_fmt}] {desc}",
-            )
-        ):
+        for cu in (pbar := tqdm(compile_units, bar_format="[{n_fmt}/{total_fmt}] {desc}")):
             cu_die = cu.unit_die
-            compilation_dir = cu.compilation_dir.replace("\\", "/")
+            main_file = normalize_path(cu_die.short_name or "", cu.compilation_dir)
 
-            if not compilation_dir.startswith(self._base_dir):
-                pbar.set_description_str(f"Skipping compile unit {compilation_dir}")
+            if is_absolute(main_file) and not is_under(main_file, self._base_dir):
+                pbar.set_description_str(f"Skipping compile unit {main_file}")
                 continue
 
-            rel_path = posixpath.relpath(cu_die.short_name, self._base_dir)
-            pbar.set_description_str(f"Visiting compile unit {rel_path}")
+            pbar.set_description_str(f"Visiting compile unit {main_file}")
             self.visit(cu_die)
 
         for first, *others in self._functions.values():
@@ -201,10 +223,7 @@ class Visitor:
 
         # merge file with others that have the same relative path
         for path, file in self._files.items():
-            rel_path = str(posixpath.relpath(path, self._base_dir))
-            if rel_path.startswith("../"):
-                continue
-
+            rel_path = posixpath.relpath(path, self._base_dir)
             for line, objects in file.items():
                 result = []
 
@@ -242,12 +261,8 @@ class Visitor:
             if child.tag == "DW_TAG_namespace":
                 self.visit(child)
             elif child.tag in NAMESPACE_MEMBER_TAGS:
-                decl_file, decl_line = child.decl_file, child.decl_line
-                if not decl_file or not decl_line:
-                    continue
-
-                decl_file = posixpath.normpath(decl_file.replace("\\", "/"))
-                if not decl_file.startswith(self._base_dir):
+                decl_file, decl_line = self._decl_file(child), child.decl_line
+                if not decl_file or not decl_line or not is_under(decl_file, self._base_dir):
                     continue
 
                 self.visit(child)
@@ -307,12 +322,8 @@ class Visitor:
                 member.parent = namespace
 
             elif child.tag in NAMESPACE_MEMBER_TAGS:
-                decl_file, decl_line = child.decl_file, child.decl_line
-                if not decl_file or not decl_line:
-                    continue
-
-                decl_file = posixpath.normpath(decl_file.replace("\\", "/"))
-                if not decl_file.startswith(self._base_dir):
+                decl_file, decl_line = self._decl_file(child), child.decl_line
+                if not decl_file or not decl_line or not is_under(decl_file, self._base_dir):
                     continue
 
                 self.visit(child)
@@ -1093,6 +1104,17 @@ class Visitor:
             for template_param in template_params:
                 self.visit(template_param)
                 struct.template.parameters.append(self._get(template_param))
+
+    def _decl_file(self, die: DWARFDie) -> str | None:
+        path = die.decl_file
+        if path is None:
+            return None
+
+        if is_absolute(path):
+            return normalize_path(path)
+
+        unit = die.resolve_type_unit_reference().unit
+        return normalize_path(path, self._line_table_dirs.get(line_table_offset(unit)))
 
     def _get(self, die: DWARFDie) -> Any | None:
         key = (die.unit.is_type_unit, die.offset)
