@@ -356,6 +356,14 @@ def is_thread_local(die: DWARFDie) -> bool:
     return len(expression) > operation and expression[operation] in {DW_OP_FORM_TLS_ADDRESS, DW_OP_GNU_PUSH_TLS_ADDRESS}
 
 
+def is_forward_declaration(die: DWARFDie) -> bool:
+    return (
+        die.tag in RECORD_TAGS | {"DW_TAG_enumeration_type"}
+        and die.find("DW_AT_declaration") is not None
+        and die.find("DW_AT_signature") is None
+    )
+
+
 def is_closure(die: DWARFDie) -> bool:
     if die.tag != "DW_TAG_class_type" or die.short_name is not None:
         return False
@@ -508,6 +516,9 @@ class Visitor:
             if child.tag == "DW_TAG_namespace":
                 self.visit(child)
             elif child.tag in NAMESPACE_MEMBER_TAGS:
+                if is_forward_declaration(child):
+                    continue
+
                 decl_file, decl_line = self._decl_file(child), child.decl_line
                 if not decl_file or not decl_line or not is_under(decl_file, self._base_dir):
                     continue
@@ -569,6 +580,9 @@ class Visitor:
                 member.parent = namespace
 
             elif child.tag in NAMESPACE_MEMBER_TAGS:
+                if is_forward_declaration(child):
+                    continue
+
                 decl_file, decl_line = self._decl_file(child), child.decl_line
                 if not decl_file or not decl_line or not is_under(decl_file, self._base_dir):
                     continue
@@ -1280,7 +1294,7 @@ class Visitor:
                 "DW_TAG_imported_module",
                 "DW_TAG_imported_declaration",
             }:
-                if not child.decl_line:
+                if is_forward_declaration(child) or not child.decl_line:
                     continue
 
                 lines = struct.members[child.decl_line]
