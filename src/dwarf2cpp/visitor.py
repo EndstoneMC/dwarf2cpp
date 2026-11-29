@@ -243,8 +243,10 @@ class Visitor:
     Visitor iterators on compile units to extract data from them.
     """
 
-    def __init__(self, context: DWARFContext, base_dir: str):
+    def __init__(self, context: DWARFContext, base_dir: str, strict: bool = False):
         self.context = context
+        self._strict = strict
+        self._skipped_attributes: set[tuple[str, str]] = set()
         self._files: dict[str, dict[int, list[Object]]] = defaultdict(lambda: defaultdict(list))
         self._base_dir = normalize_path(base_dir)
         self._line_table_dirs: dict[int, str] = {}
@@ -394,7 +396,7 @@ class Visitor:
                     if namespace.name is not None:
                         namespace.is_inline = True
                 case _:
-                    raise ValueError(f"Unhandled attribute {attribute.name}")
+                    self._unhandled_attribute(die, attribute.name)
 
         self._set(die, namespace)
 
@@ -462,8 +464,7 @@ class Visitor:
                 case "DW_AT_accessibility":
                     typedef.access = AccessAttribute(attribute.value.as_constant())
                 case _:
-                    print(die.dump())
-                    raise ValueError(f"Unhandled attribute {attribute.name}")
+                    self._unhandled_attribute(die, attribute.name)
 
         self._set(die, typedef)
 
@@ -509,7 +510,7 @@ class Visitor:
                 case "DW_AT_alignment":
                     enum.alignment = attribute.value.as_constant()
                 case _:
-                    raise ValueError(f"Unhandled attribute {attribute.name}")
+                    self._unhandled_attribute(die, attribute.name)
 
         for child in die.children:
             match child.tag:
@@ -662,7 +663,7 @@ class Visitor:
                 case "DW_AT_deleted":
                     function.is_deleted = True
                 case _:
-                    raise ValueError(f"Unhandled attribute {attribute.name}")
+                    self._unhandled_attribute(die, attribute.name)
 
         template_params = []
         first_param_seen = False
@@ -766,7 +767,7 @@ class Visitor:
             if attribute.name in {"DW_AT_decl_file", "DW_AT_decl_line", "DW_AT_import"}:
                 continue
 
-            raise ValueError(f"Unhandled attribute {attribute.name}")
+            self._unhandled_attribute(die, attribute.name)
 
         self._set(die, imported_module)
 
@@ -797,7 +798,7 @@ class Visitor:
             }:
                 continue
 
-            raise ValueError(f"Unhandled attribute {attribute.name}")
+            self._unhandled_attribute(die, attribute.name)
 
         self._set(die, imported_decl)
 
@@ -819,7 +820,7 @@ class Visitor:
                 case "DW_AT_default_value":
                     param.default = param.type
                 case _:
-                    raise ValueError(f"Unhandled attribute {attribute.name}")
+                    self._unhandled_attribute(die, attribute.name)
 
         for child in die.children:
             raise ValueError(f"Unhandled child tag {child.tag}")
@@ -844,7 +845,7 @@ class Visitor:
                 case "DW_AT_default_value":
                     param.default = param.value
                 case _:
-                    raise ValueError(f"Unhandled attribute {attribute.name}")
+                    self._unhandled_attribute(die, attribute.name)
 
         for child in die.children:
             raise ValueError(f"Unhandled child tag {child.tag}")
@@ -860,7 +861,7 @@ class Visitor:
 
             match attribute.name:
                 case _:
-                    raise ValueError(f"Unhandled attribute {attribute.name}")
+                    self._unhandled_attribute(die, attribute.name)
 
         parameters = []
         for child in die.children:
@@ -900,7 +901,7 @@ class Visitor:
                 case "DW_AT_default_value":
                     param.default = param.type
                 case _:
-                    raise ValueError(f"Unhandled attribute {attribute.name}")
+                    self._unhandled_attribute(die, attribute.name)
 
         for child in die.children:
             raise ValueError(f"Unhandled child tag {child.tag}")
@@ -1002,8 +1003,7 @@ class Visitor:
                 case "DW_AT_bit_size":
                     variable.bit_size = attribute.value.as_constant()
                 case _:
-                    print(die.dump())
-                    raise ValueError(f"Unhandled attribute {attribute.name}")
+                    self._unhandled_attribute(die, attribute.name)
 
         template_params: list[DWARFDie] = []
         for child in die.children:
@@ -1070,8 +1070,7 @@ class Visitor:
                 case "DW_AT_accessibility":
                     struct.access = AccessAttribute(attribute.value.as_constant())
                 case _:
-                    print(die.dump())
-                    raise ValueError(f"Unhandled attribute {attribute.name}")
+                    self._unhandled_attribute(die, attribute.name)
 
         self._set(die, struct)
 
@@ -1156,7 +1155,7 @@ class Visitor:
                                 assert virtuality != VirtualityAttribute.NONE, "Expected non-NONE virtuality"
                                 base = "virtual " + base
                             case _:
-                                raise ValueError(f"Unhandled attribute {attribute.name}")
+                                self._unhandled_attribute(child, attribute.name)
 
                     struct.bases.append((base, inherit_access))
 
@@ -1221,6 +1220,14 @@ class Visitor:
         key = (die.unit.is_type_unit, die.offset)
         assert key not in self._objects
         self._objects[key] = obj
+
+    def _unhandled_attribute(self, die: DWARFDie, name: str) -> None:
+        if self._strict:
+            raise ValueError(f"Unhandled attribute {name} on {die.tag} at DIE {die.offset:#x}")
+
+        if (die.tag, name) not in self._skipped_attributes:
+            self._skipped_attributes.add((die.tag, name))
+            logger.warning(f"Skipped unhandled attribute {name} on {die.tag}, first at DIE {die.offset:#x}")
 
     def _resolve_type(self, die: DWARFDie, split=False) -> str | tuple[str, str]:
         die = die.resolve_type_unit_reference()

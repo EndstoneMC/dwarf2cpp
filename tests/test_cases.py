@@ -13,7 +13,7 @@ BASE_DIR = "/src"
 
 def run_dwarf2cpp(obj: Path, out: Path) -> str:
     try:
-        main.main([str(obj), "--base-dir", BASE_DIR, "-o", str(out)], standalone_mode=False)
+        main.main([str(obj), "--base-dir", BASE_DIR, "-o", str(out), "--strict"], standalone_mode=False)
     except Exception as e:
         message = f"{type(e).__name__}: {e}" if str(e) else type(e).__name__
         return "".join(f"// {line}\n" for line in message.splitlines())
