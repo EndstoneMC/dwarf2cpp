@@ -66,3 +66,20 @@ template <typename T>
 T *first(T *values) { return values; }
 
 template int *first<int>(int *);
+
+struct Printer {
+    void print(auto value);
+};
+
+void Printer::print(auto value) {}
+
+template void Printer::print<int>(int);
+
+template <typename T>
+int mix(T first, const auto& second, auto... rest) { return 0; }
+
+template int mix<char, double, int, long>(char, const double&, int, long);
+
+void ignore(auto) {}
+
+template void ignore<int>(int);

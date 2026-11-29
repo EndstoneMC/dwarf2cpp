@@ -48,3 +48,17 @@ template<typename T>
 T *first(T *values); 
 template<>
 int *first<int>(int *values);
+struct Printer {
+    template<typename value:auto>
+    void print(value:auto value); 
+    template<>
+    void print<int>(int value);
+};
+template<typename T, typename second:auto, typename... rest:auto>
+int mix(T first, const second:auto &second, rest:auto ...rest); 
+template<>
+int mix<char, double, int, long>(char first, const double &second, int rest, long rest);
+template<typename auto:1>
+void ignore(auto:1); 
+template<>
+void ignore<int>(int);
