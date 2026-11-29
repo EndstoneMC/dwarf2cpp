@@ -112,18 +112,18 @@ CHARACTER_PREFIXES = {
 
 def encoding(die: DWARFDie) -> int | None:
     attribute = base_type(die).find("DW_AT_encoding")
-    return attribute.as_constant() if attribute is not None else None
+    return attribute.as_unsigned_constant() if attribute is not None else None
 
 
 def byte_size(die: DWARFDie) -> int | None:
     attribute = base_type(die).find("DW_AT_byte_size")
-    return attribute.as_constant() if attribute is not None else None
+    return attribute.as_unsigned_constant() if attribute is not None else None
 
 
 def type_size(die: DWARFDie, pointer_size: int) -> int | None:
     die = die.resolve_type_unit_reference()
     if (size := die.find("DW_AT_byte_size")) is not None:
-        return size.as_constant()
+        return size.as_unsigned_constant()
 
     match die.tag:
         case "DW_TAG_pointer_type" | "DW_TAG_reference_type" | "DW_TAG_rvalue_reference_type":
@@ -137,7 +137,7 @@ def type_size(die: DWARFDie, pointer_size: int) -> int | None:
                 if size is None or subrange.tag != "DW_TAG_subrange_type":
                     continue
                 if (count := subrange.find("DW_AT_count")) is not None:
-                    size *= count.as_constant()
+                    size *= count.as_unsigned_constant()
                 elif (upper := subrange.find("DW_AT_upper_bound")) is not None:
                     lower = subrange.find("DW_AT_lower_bound")
                     size *= upper.as_constant() - (lower.as_constant() if lower is not None else 0) + 1
@@ -183,8 +183,8 @@ def unnamed_bitfields(record: DWARFDie, pointer_size: int) -> dict[int, tuple[DW
 
         ty = child.find("DW_AT_type").as_referenced_die()
         if (bit_offset := child.find("DW_AT_data_bit_offset")) is not None:
-            offset = bit_offset.as_constant()
-            width = child.find("DW_AT_bit_size").as_constant()
+            offset = bit_offset.as_unsigned_constant()
+            width = child.find("DW_AT_bit_size").as_unsigned_constant()
             storage = bitfield_storage(ty)
             unit = 8 * (byte_size(storage) or 0)
             if end is not None and width <= unit and (widths := unnamed_bitfield_widths(end, offset, width, unit)):
@@ -192,7 +192,7 @@ def unnamed_bitfields(record: DWARFDie, pointer_size: int) -> dict[int, tuple[DW
             field_end = offset + width
         elif (location := child.find("DW_AT_data_member_location")) is not None:
             size = type_size(ty, pointer_size)
-            field_end = 8 * (location.as_constant() + size) if size is not None else None
+            field_end = 8 * (location.as_unsigned_constant() + size) if size is not None else None
         else:
             continue
 
@@ -218,7 +218,7 @@ def record_layout(
 
         ty = child.find("DW_AT_type").as_referenced_die()
         if (bit_offset := child.find("DW_AT_data_bit_offset")) is not None:
-            offset, width = bit_offset.as_constant(), child.find("DW_AT_bit_size").as_constant()
+            offset, width = bit_offset.as_unsigned_constant(), child.find("DW_AT_bit_size").as_unsigned_constant()
             unit = 8 * (byte_size(bitfield_storage(ty)) or 0)
             natural = max(natural, unit // 8)
             misplaced = misplaced or width <= unit and offset % unit + width > unit
@@ -229,20 +229,20 @@ def record_layout(
             continue
 
         required = child.find("DW_AT_alignment")
-        required = required.as_constant() if required is not None else None
+        required = required.as_unsigned_constant() if required is not None else None
         field_alignment = required or alignment(ty) or 1
         natural = max(natural, field_alignment)
         if child.find("DW_AT_virtuality") is not None:
             continue
 
-        offset = location.as_constant()
+        offset = location.as_unsigned_constant()
         misplaced = misplaced or offset % field_alignment != 0
         unexplained = unexplained or offset > align_to(end, required or 1)
         end = max(end, offset + (type_size(ty, pointer_size) or 0))
 
-    misplaced = misplaced or size.as_constant() % natural != 0
+    misplaced = misplaced or size.as_unsigned_constant() % natural != 0
     aligned = record.find("DW_AT_alignment")
-    pragma_pack = unexplained and aligned is not None and aligned.as_constant() > 1
+    pragma_pack = unexplained and aligned is not None and aligned.as_unsigned_constant() > 1
     return natural, misplaced and not pragma_pack
 
 
@@ -427,7 +427,7 @@ def unit_main_file(unit: DWARFUnit) -> str:
 
 def in_cpp_unit(die: DWARFDie) -> bool:
     language = die.unit.unit_die.find("DW_AT_language")
-    return language is not None and language.as_constant() in CPP_LANGUAGES
+    return language is not None and language.as_unsigned_constant() in CPP_LANGUAGES
 
 
 def in_unnameable_scope(die: DWARFDie) -> bool:
@@ -688,9 +688,9 @@ class Visitor:
 
             match attribute.name:
                 case "DW_AT_alignment":
-                    typedef.alignment = attribute.value.as_constant()
+                    typedef.alignment = attribute.value.as_unsigned_constant()
                 case "DW_AT_accessibility":
-                    typedef.access = AccessAttribute(attribute.value.as_constant())
+                    typedef.access = AccessAttribute(attribute.value.as_unsigned_constant())
                 case _:
                     self._unhandled_attribute(die, attribute.name)
 
@@ -739,7 +739,7 @@ class Visitor:
                 case "DW_AT_enum_class":
                     enum.is_class = True
                 case "DW_AT_alignment":
-                    enum.alignment = attribute.value.as_constant()
+                    enum.alignment = attribute.value.as_unsigned_constant()
                 case _:
                     self._unhandled_attribute(die, attribute.name)
 
@@ -904,9 +904,9 @@ class Visitor:
                 case "DW_AT_abstract_origin":
                     pass
                 case "DW_AT_accessibility":
-                    function.access = AccessAttribute(attribute.value.as_constant())
+                    function.access = AccessAttribute(attribute.value.as_unsigned_constant())
                 case "DW_AT_virtuality":
-                    function.virtuality = VirtualityAttribute(attribute.value.as_constant())
+                    function.virtuality = VirtualityAttribute(attribute.value.as_unsigned_constant())
                     assert function.virtuality != VirtualityAttribute.NONE, "Expected non-NONE virtuality"
                 case "DW_AT_deleted":
                     function.is_deleted = True
@@ -1262,13 +1262,13 @@ class Visitor:
                     variable.default_value = self._constant(attribute.value, ty)
 
                 case "DW_AT_alignment":
-                    variable.alignment = attribute.value.as_constant()
+                    variable.alignment = attribute.value.as_unsigned_constant()
                 case "DW_AT_accessibility":
-                    variable.access = AccessAttribute(attribute.value.as_constant())
+                    variable.access = AccessAttribute(attribute.value.as_unsigned_constant())
                 case "DW_AT_data_member_location":
                     pass
                 case "DW_AT_bit_size":
-                    variable.bit_size = attribute.value.as_constant()
+                    variable.bit_size = attribute.value.as_unsigned_constant()
                 case _:
                     self._unhandled_attribute(die, attribute.name)
 
@@ -1335,11 +1335,11 @@ class Visitor:
 
             match attribute.name:
                 case "DW_AT_alignment":
-                    struct.alignment = attribute.value.as_constant()
+                    struct.alignment = attribute.value.as_unsigned_constant()
                 case "DW_AT_accessibility":
-                    struct.access = AccessAttribute(attribute.value.as_constant())
+                    struct.access = AccessAttribute(attribute.value.as_unsigned_constant())
                 case "DW_AT_calling_convention":
-                    passed_by_value = attribute.value.as_constant() == DW_CC_PASS_BY_VALUE
+                    passed_by_value = attribute.value.as_unsigned_constant() == DW_CC_PASS_BY_VALUE
                 case _:
                     self._unhandled_attribute(die, attribute.name)
 
@@ -1430,9 +1430,9 @@ class Visitor:
 
                         match attribute.name:
                             case "DW_AT_accessibility":
-                                inherit_access = AccessAttribute(attribute.value.as_constant())
+                                inherit_access = AccessAttribute(attribute.value.as_unsigned_constant())
                             case "DW_AT_virtuality":
-                                virtuality = VirtualityAttribute(attribute.value.as_constant())
+                                virtuality = VirtualityAttribute(attribute.value.as_unsigned_constant())
                                 assert virtuality != VirtualityAttribute.NONE, "Expected non-NONE virtuality"
                                 base = "virtual " + base
                             case _:
@@ -1483,7 +1483,7 @@ class Visitor:
     def _alignment(self, die: DWARFDie) -> int | None:
         die = die.resolve_type_unit_reference()
         if (alignment := die.find("DW_AT_alignment")) is not None:
-            return alignment.as_constant()
+            return alignment.as_unsigned_constant()
 
         match die.tag:
             case "DW_TAG_base_type":

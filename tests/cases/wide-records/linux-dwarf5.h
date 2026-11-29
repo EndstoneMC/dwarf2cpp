@@ -2,19 +2,19 @@ struct At128 {
     char a[120];
     char b[8];
     char x;
-    int : 8; int bf : 3;
+    int bf : 3;
 };
 struct At200 {
     char a[100];
     char b[100];
     char x;
-    int : 8; int bf : 3;
+    int bf : 3;
 };
 struct At32768 {
     char a[16384];
     char b[16384];
     char x;
-    int : 8; int bf : 3;
+    int bf : 3;
 };
 struct At70000 {
     char a[70000];
@@ -23,36 +23,36 @@ struct At70000 {
 };
 struct Count200 {
     char a[200];
-    int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int bf : 3;
+    int bf : 3;
 };
 struct Big {
     char a[130];
 };
 struct HoldsBig {
     Big big;
-    int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 32; int : 16; int bf : 3;
+    int bf : 3;
 };
 struct BitsAt16 {
     char a[16];
     int bf : 3;
-    int after : 4;
+    int : 0; int after : 4;
 };
 struct BitsAt4096 {
     char a[4096];
     int bf : 3;
-    int after : 4;
+    int : 0; int after : 4;
 };
 struct __attribute__((packed)) WidePacked {
     char a[201];
     int i;
 };
-struct __attribute__((packed)) alignas(2) WidePragma2 {
+struct alignas(2) WidePragma2 {
     char a[201];
     int i;
 };
 template<typename T>
 struct Buffer {
-    T data[-56];
+    T data[200];
 };
 extern template struct Buffer<int>;
 extern template struct Buffer<char>;

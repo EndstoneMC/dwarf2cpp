@@ -66,6 +66,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Qualified a template alias with its namespace or class, as in `ns::Ref<int>`
 - Kept function template specializations past the eighth and record members past the fifth on one source line, such as `int a, b, c, d, e, f, g;`
 - Dropped the trailing space after a declaration that a template follows on the next line
+- Read member offsets, byte sizes and array counts of 128 and more as unsigned, which printed false unnamed bitfields, a false `packed` and negative array sizes
 
 ## [0.1.0] - 2026-05-16
 

@@ -161,7 +161,7 @@ class TermReader:
             if child.tag != "DW_TAG_subrange_type":
                 continue
             if count := child.find("DW_AT_count"):
-                bounds.append(str(count.as_constant()))
+                bounds.append(str(count.as_unsigned_constant()))
             elif upper := child.find("DW_AT_upper_bound"):
                 bounds.append(str(upper.as_constant() + 1))
             else:
@@ -621,7 +621,7 @@ class ClassTemplate:
                         declarator = render(self.reader.read(TermReader.type_of(die)), f"{printed(die.parent)}::{name}")
                         self.after.append(f"template<> {declarator} = {value};")
         if bits := dies[0].find("DW_AT_bit_size"):
-            line += f" : {bits.as_constant()}"
+            line += f" : {bits.as_unsigned_constant()}"
         return line + ";"
 
     def method(
@@ -657,7 +657,7 @@ class ClassTemplate:
         ]
         line = " ".join([line, *filter(None, qualifiers)])
         if virtuality := first.find("DW_AT_virtuality"):
-            line = "virtual " + line + (" = 0" if virtuality.as_constant() == 2 else "")
+            line = "virtual " + line + (" = 0" if virtuality.as_unsigned_constant() == 2 else "")
         if first.find("DW_AT_deleted"):
             line += " = delete"
         elif any(is_passed_by_value(d.parent) and special_member(d, d.parent) for d in dies):
@@ -752,7 +752,7 @@ def kind_of(die: DWARFDie) -> str:
 
 def access_of(die: DWARFDie, default: str) -> str:
     if attribute := die.find("DW_AT_accessibility"):
-        return {1: "public", 2: "protected", 3: "private"}[attribute.as_constant()]
+        return {1: "public", 2: "protected", 3: "private"}[attribute.as_unsigned_constant()]
     return default
 
 
@@ -875,7 +875,11 @@ def is_unnamed_type(die: DWARFDie | None) -> bool:
 def is_integer(die: DWARFDie | None) -> bool:
     while die is not None and die.tag in {"DW_TAG_const_type", "DW_TAG_volatile_type", "DW_TAG_typedef"}:
         die = TermReader.type_of(die)
-    return die is not None and die.tag == "DW_TAG_base_type" and die.find("DW_AT_encoding").as_constant() in {5, 7}
+    return (
+        die is not None
+        and die.tag == "DW_TAG_base_type"
+        and die.find("DW_AT_encoding").as_unsigned_constant() in {5, 7}
+    )
 
 
 def has_this(die: DWARFDie) -> bool:

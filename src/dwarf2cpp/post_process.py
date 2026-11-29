@@ -147,7 +147,7 @@ def special_member(function: DWARFDie, record: DWARFDie) -> str | None:
 
 def is_passed_by_value(record: DWARFDie) -> bool:
     return (convention := record.find("DW_AT_calling_convention")) is not None and (
-        convention.as_constant() == DW_CC_PASS_BY_VALUE
+        convention.as_unsigned_constant() == DW_CC_PASS_BY_VALUE
     )
 
 
