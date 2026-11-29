@@ -455,9 +455,6 @@ class Visitor:
         else:
             is_hidden = False
 
-        if not die.short_name:
-            return
-
         is_member_function = die.parent.tag in {"DW_TAG_class_type", "DW_TAG_structure_type", "DW_TAG_union_type"}
 
         # If a type, variable, or function declared in a namespace is defined outside the body of the namespace
