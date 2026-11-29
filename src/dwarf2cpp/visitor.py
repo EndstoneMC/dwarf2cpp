@@ -70,6 +70,7 @@ DW_ATE_SIGNED = 0x05
 DW_ATE_SIGNED_CHAR = 0x06
 DW_ATE_UNSIGNED_CHAR = 0x08
 DW_ATE_UTF = 0x10
+DW_ATE_LO_USER = 0x80
 DW_OP_CONST4U = 0x0C
 DW_OP_CONST8U = 0x0E
 DW_OP_FORM_TLS_ADDRESS = 0x9B
@@ -1724,8 +1725,9 @@ class Visitor:
 
         match die.tag:
             case "DW_TAG_base_type":
-                size = byte_size(die)
-                return size // 2 if encoding(die) == DW_ATE_COMPLEX_FLOAT else size
+                size, kind = byte_size(die), encoding(die)
+                is_complex = kind == DW_ATE_COMPLEX_FLOAT or kind == DW_ATE_LO_USER and "complex" in die.short_name
+                return size // 2 if is_complex else size
             case (
                 "DW_TAG_pointer_type"
                 | "DW_TAG_reference_type"

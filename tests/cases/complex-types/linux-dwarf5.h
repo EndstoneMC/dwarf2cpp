@@ -1,4 +1,4 @@
-struct __attribute__((packed)) Complex {
+struct Complex {
     _Complex float f;
     _Complex double d;
     _Complex long double ld;
