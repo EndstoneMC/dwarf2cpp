@@ -42,7 +42,7 @@ struct VD : virtual VB {
     VD(int q);
 };
 VD::VD(int q);
-int cfun(int cx);
+extern "C" int cfun(int cx);
 namespace {
 struct Impl {
     int run(int caseRun);
@@ -53,7 +53,7 @@ int use(int k);
 // ---- defs.cpp
 int sink(int);
 int hfree(int defFree);
-int hc(int defC);
+extern "C" int hc(int defC);
 H::H(int defW);
 H::~H();
 void H::m(int defM);
@@ -68,7 +68,7 @@ int Impl::walk(int defsWalk);
 int useDefs(int q);
 // ---- header.h
 int hfree(int defFree);
-int hc(int defC);
+extern "C" int hc(int defC);
 struct H {
     H(int defW);
     ~H();

@@ -1,8 +1,8 @@
 int add(int a, int b);
 void log(const char *format, ...);
 [[noreturn]] void fail();
-int c_entry(int x);
-int helper(int x);
+extern "C" int c_entry(int x);
+static int helper(int x);
 void no_params();
 void unnamed_params(int, char);
 int overload(int x);

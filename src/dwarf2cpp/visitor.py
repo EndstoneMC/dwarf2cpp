@@ -64,6 +64,23 @@ DW_OP_CONST8U = 0x0E
 DW_OP_FORM_TLS_ADDRESS = 0x9B
 DW_OP_GNU_PUSH_TLS_ADDRESS = 0xE0
 
+DW_LANG_C_PLUS_PLUS = 0x04
+DW_LANG_OBJC_PLUS_PLUS = 0x11
+DW_LANG_C_PLUS_PLUS_03 = 0x19
+DW_LANG_C_PLUS_PLUS_11 = 0x1A
+DW_LANG_C_PLUS_PLUS_14 = 0x21
+DW_LANG_C_PLUS_PLUS_17 = 0x2A
+DW_LANG_C_PLUS_PLUS_20 = 0x2B
+CPP_LANGUAGES = {
+    DW_LANG_C_PLUS_PLUS,
+    DW_LANG_OBJC_PLUS_PLUS,
+    DW_LANG_C_PLUS_PLUS_03,
+    DW_LANG_C_PLUS_PLUS_11,
+    DW_LANG_C_PLUS_PLUS_14,
+    DW_LANG_C_PLUS_PLUS_17,
+    DW_LANG_C_PLUS_PLUS_20,
+}
+
 NAMESPACE_MEMBER_TAGS = {
     "DW_TAG_typedef",
     "DW_TAG_template_alias",
@@ -346,6 +363,11 @@ def is_closure(die: DWARFDie) -> bool:
         child.tag == "DW_TAG_subprogram" and (child.short_name or "").partition("<")[0] == "operator()"
         for child in die.children
     )
+
+
+def in_cpp_unit(die: DWARFDie) -> bool:
+    language = die.unit.unit_die.find("DW_AT_language")
+    return language is not None and language.as_constant() in CPP_LANGUAGES
 
 
 def in_unnameable_scope(die: DWARFDie) -> bool:
@@ -892,6 +914,11 @@ class Visitor:
             copy_parameter_names(function, declaration)
         if key := function_key(spec if spec is not None else die):
             self._functions[key].append(function)
+
+        if spec is None and not is_member_function:
+            is_internal = die.find("DW_AT_external") is None and not in_unnamed_namespace(die)
+            function.is_static = is_internal and not template_params
+            function.is_extern_c = die.linkage_name is None and die.short_name != "main" and in_cpp_unit(die)
 
         if template_params:
             names = [p.short_name for p in template_params]

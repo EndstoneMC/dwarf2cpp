@@ -54,6 +54,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Printed `static` and `thread_local` on namespace-scope variables and `thread_local` on static data members
 - Printed a lambda's closure as a comment in its variable's initializer, as in `auto add = /* class { ... } */;`
 - Named function and alias template specializations with their template arguments when built with `-gsimple-template-names`
+- Printed `static` on internal free functions and `extern "C"` on functions with C language linkage
 
 ## [0.1.0] - 2026-05-16
 

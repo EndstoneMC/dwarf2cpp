@@ -112,6 +112,7 @@ class Function(Object):
     is_volatile: bool = False
     ref_qualifier: str | None = None
     explicit_object: bool = False
+    is_extern_c: bool = False
     virtuality: VirtualityAttribute | None = None
 
     def merge(self, other: Object) -> bool:
@@ -136,6 +137,7 @@ class Function(Object):
         self.is_volatile = self.is_volatile or other.is_volatile
         self.ref_qualifier = self.ref_qualifier or other.ref_qualifier
         self.explicit_object = self.explicit_object or other.explicit_object
+        self.is_extern_c = self.is_extern_c or other.is_extern_c
         self.virtuality = self.virtuality or other.virtuality
         return True
 

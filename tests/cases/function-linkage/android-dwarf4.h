@@ -1,14 +1,14 @@
 int sink(int);
-int c_declared(int);
-int c_defined(int x);
-[[noreturn]] void c_abort();
-int c_in_namespace(int x);
+extern "C" int c_declared(int);
+extern "C" int c_defined(int x);
+extern "C" [[noreturn]] void c_abort();
+extern "C" int c_in_namespace(int x);
 namespace api {
 int external(int x);
 } // namespace api
-int internal_helper(int x);
-int inlined_helper(int x);
-int c_block_static(int x);
+static int internal_helper(int x);
+static int inlined_helper(int x);
+static int c_block_static(int x);
 namespace {
 int unnamed_helper(int x);
 struct Hidden {
