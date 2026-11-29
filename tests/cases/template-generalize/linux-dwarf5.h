@@ -54,3 +54,26 @@ struct Tagged<float> {
 };
 Tagged<int> t1;
 Tagged<float> t2;
+namespace store {
+template<typename T>
+union Slot {
+    T value;
+    unsigned char first;
+};
+Slot<int> si;
+Slot<double> sd;
+} // namespace store
+template<typename T>
+struct Shapes {
+    T * const fixed;
+    const T * view;
+    T (*rows)[3];
+    T * table[2];
+    T (*make)(const T &);
+    T Shapes::*field;
+    int (Shapes::*method)(const Shapes *, T);
+    const T * const * both;
+    void take(T &&, T * *);
+};
+Shapes<int> s1;
+Shapes<char> s2;
