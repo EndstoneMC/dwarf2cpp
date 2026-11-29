@@ -34,5 +34,7 @@ Values<false, 'z', (Mode)0, (short)2, 3UL> chosen;
 template<int N>
 int scaled; 
 template<>
-int scaled;
+int scaled<4>; 
+template<>
+int scaled<5>;
 int use();

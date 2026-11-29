@@ -25,18 +25,18 @@ Pack<Box, Box> pack;
 template<template<typename...> class T>
 int size_of; 
 template<>
-int size_of;
+int size_of<Box>;
 int use();
 template<typename T>
-Box boxed; 
-template<>
 Box<int> boxed; 
 template<>
-Box<float> boxed;
-template<typename T>
-Box boxed_ptr; 
+Box<int> boxed<int>; 
 template<>
-Box<int> * boxed_ptr;
+Box<float> boxed<float>;
+template<typename T>
+Box<int> * boxed_ptr; 
+template<>
+Box<int> * boxed_ptr<int>;
 Box<int> * use_boxed();
 Box<float> * use_boxed_float();
 Box<int> * use_boxed_ptr();

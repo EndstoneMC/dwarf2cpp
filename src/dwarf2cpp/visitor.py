@@ -33,7 +33,7 @@ from .models import (
     TypeDef,
     Union,
 )
-from .post_process import TypeNames, spelled_argument
+from .post_process import TypeNames, spelled_argument, unqualified_name
 
 logger = logging.getLogger("dwarf2cpp")
 
@@ -919,10 +919,9 @@ class Visitor:
 
         if template_params:
             declaration = copy.copy(variable)
-            assert isinstance(declaration.type, tuple)
-            declaration.type = (declaration.type[0].split("<", maxsplit=1)[0], declaration.type[1])
             declaration.default_value = None
             declaration.is_declaration = True
+            variable.name = unqualified_name(die)
 
             variable.template = Template(name="", declaration=declaration)
             for template_param in template_params:
@@ -1064,6 +1063,7 @@ class Visitor:
                     raise ValueError(f"Unhandled child tag {child.tag}")
 
         if template_params:
+            struct.name = unqualified_name(die)
             declaration = copy.copy(struct)
             declaration.name = declaration.name.split("<", maxsplit=1)[0]
             declaration.bases = []

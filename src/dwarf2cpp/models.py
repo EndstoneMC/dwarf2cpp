@@ -1,6 +1,6 @@
 import enum
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import ClassVar
 
 from ._dwarf import AccessAttribute, VirtualityAttribute
@@ -270,11 +270,10 @@ class Template(Object):
         if not isinstance(other, Template):
             return False
 
-        if (
-            self.name != other.name
-            or self.declaration != other.declaration
-            or len(self.parameters) != len(other.parameters)
-        ):
+        declaration = other.declaration
+        if isinstance(self.declaration, Attribute) and isinstance(declaration, Attribute):
+            declaration = replace(declaration, type=self.declaration.type)
+        if self.name != other.name or self.declaration != declaration or len(self.parameters) != len(other.parameters):
             return False
 
         for p1, p2 in zip(self.parameters, other.parameters):
