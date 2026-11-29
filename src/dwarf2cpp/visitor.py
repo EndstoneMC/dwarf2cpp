@@ -24,6 +24,7 @@ from ._dwarf import (
     VirtualityAttribute,
     demangle_function_pattern,
 )
+from .attributes import Attributes, parse_attributes
 from .models import (
     Attribute,
     Class,
@@ -764,20 +765,8 @@ class Visitor:
         """Visit a namespace"""
         namespace = Namespace(name=die.short_name)
         scope = scope_name(die)
-
-        for attribute in die.attributes:
-            if attribute.name in {"DW_AT_decl_file", "DW_AT_decl_line"}:
-                continue
-
-            match attribute.name:
-                case "DW_AT_name":
-                    pass
-                case "DW_AT_export_symbols":
-                    if namespace.name is not None:
-                        namespace.is_inline = True
-                case _:
-                    self._unhandled_attribute(die, attribute.name)
-
+        attributes = self._attributes(die, {"DW_AT_decl_file", "DW_AT_decl_line", "DW_AT_name", "DW_AT_export_symbols"})
+        namespace.is_inline = attributes.export_symbols and namespace.name is not None
         self._set(die, namespace)
 
         for child in die.children:
@@ -817,9 +806,20 @@ class Visitor:
         if not die.decl_file or not die.decl_line:
             return
 
-        typedef = TypeDef(name=die.short_name)
-        if type_attr := die.find("DW_AT_type"):
-            type_die = type_attr.as_referenced_die().resolve_type_unit_reference()
+        attributes = self._attributes(
+            die,
+            {
+                "DW_AT_decl_file",
+                "DW_AT_decl_line",
+                "DW_AT_name",
+                "DW_AT_type",
+                "DW_AT_alignment",
+                "DW_AT_accessibility",
+            },
+        )
+        typedef = TypeDef(name=die.short_name, access=attributes.accessibility, alignment=attributes.alignment)
+        if attributes.type is not None:
+            type_die = attributes.type.resolve_type_unit_reference()
             if type_die.short_name is None and type_die.tag in {
                 "DW_TAG_class_type",
                 "DW_TAG_union_type",
@@ -833,23 +833,6 @@ class Visitor:
                 typedef.value = value
             else:
                 typedef.value = self._resolve_type(type_die)
-
-        for attribute in die.attributes:
-            if attribute.name in {
-                "DW_AT_decl_file",
-                "DW_AT_decl_line",
-                "DW_AT_name",
-                "DW_AT_type",
-            }:
-                continue
-
-            match attribute.name:
-                case "DW_AT_alignment":
-                    typedef.alignment = attribute.value.as_unsigned_constant()
-                case "DW_AT_accessibility":
-                    typedef.access = AccessAttribute(attribute.value.as_unsigned_constant())
-                case _:
-                    self._unhandled_attribute(die, attribute.name)
 
         self._set(die, typedef)
 
@@ -872,33 +855,28 @@ class Visitor:
         self._handle_struct(die, Class)
 
     def visit_enumeration_type(self, die: DWARFDie) -> None:
-        definition = die.resolve_type_unit_reference()
-        if definition != die:
-            self.visit(definition)
-            enum = self._get(definition)
-        else:
-            enum = Enum(name=die.short_name)
-
-        for attribute in die.attributes:
-            if attribute.name in {
+        attributes = self._attributes(
+            die,
+            {
                 "DW_AT_decl_file",
                 "DW_AT_decl_line",
                 "DW_AT_name",
                 "DW_AT_byte_size",
                 "DW_AT_declaration",
                 "DW_AT_signature",
-            }:
-                continue
-
-            match attribute.name:
-                case "DW_AT_type":
-                    enum.base = self._resolve_type(attribute.value.as_referenced_die())
-                case "DW_AT_enum_class":
-                    enum.is_class = True
-                case "DW_AT_alignment":
-                    enum.alignment = attribute.value.as_unsigned_constant()
-                case _:
-                    self._unhandled_attribute(die, attribute.name)
+                "DW_AT_type",
+                "DW_AT_enum_class",
+                "DW_AT_alignment",
+            },
+        )
+        definition = die.resolve_type_unit_reference()
+        if definition != die:
+            self.visit(definition)
+            enum = self._get(definition)
+        else:
+            enum = Enum(name=die.short_name, is_class=attributes.enum_class, alignment=attributes.alignment)
+            if attributes.type is not None:
+                enum.base = self._resolve_type(attributes.type)
 
         for child in die.children:
             match child.tag:
@@ -947,9 +925,44 @@ class Visitor:
         if spec is None and die.find("DW_AT_abstract_origin") is not None:
             return
 
+        attributes = self._attributes(
+            die,
+            {
+                "DW_AT_linkage_name",
+                "DW_AT_name",
+                "DW_AT_decl_file",
+                "DW_AT_decl_line",
+                "DW_AT_low_pc",
+                "DW_AT_high_pc",
+                "DW_AT_frame_base",
+                "DW_AT_call_all_calls",
+                "DW_AT_calling_convention",
+                "DW_AT_GNU_all_call_sites",
+                "DW_AT_declaration",
+                "DW_AT_prototyped",
+                "DW_AT_artificial",
+                "DW_AT_specification",
+                "DW_AT_vtable_elem_location",
+                "DW_AT_containing_type",  # used by llvm to link a vtable back to the type for which it was created
+                "DW_AT_external",
+                "DW_AT_inline",
+                "DW_AT_type",
+                "DW_AT_noreturn",
+                "DW_AT_explicit",
+                "DW_AT_reference",
+                "DW_AT_rvalue_reference",
+                "DW_AT_object_pointer",
+                "DW_AT_abstract_origin",
+                "DW_AT_accessibility",
+                "DW_AT_virtuality",
+                "DW_AT_deleted",
+            },
+        )
+
         is_hidden = spec is not None and die.find("DW_AT_decl_file") is None and die.find("DW_AT_decl_line") is None
 
         is_member_function = die.parent.tag in {"DW_TAG_class_type", "DW_TAG_structure_type", "DW_TAG_union_type"}
+        ref_qualifier = "&" if attributes.reference else "&&" if attributes.rvalue_reference else None
 
         # If a type, variable, or function declared in a namespace is defined outside the body of the namespace
         # declaration, that type, variable, or function definition entry has a DW_AT_specification attribute whose
@@ -982,20 +995,20 @@ class Visitor:
                 returns=declaration.returns,
                 is_const=declaration.is_const,
                 is_volatile=declaration.is_volatile,
-                ref_qualifier=declaration.ref_qualifier,
+                ref_qualifier=ref_qualifier,
                 explicit_object=declaration.explicit_object,
                 is_hidden=is_hidden,
             )
             if (namespace := enclosing_namespace(spec)) is not None:
                 function.parent = self._get(namespace)
         else:
-            if die.find("DW_AT_artificial") is not None:
+            if attributes.artificial:
                 return
 
             name = die.short_name
             returns = "void"
-            if ret := die.find("DW_AT_type"):
-                returns = self._resolve_type(ret.as_referenced_die())
+            if attributes.type is not None:
+                returns = self._resolve_type(attributes.type)
 
             if name is not None:
                 # constructors, destructors and conversion operators should have no return type
@@ -1018,57 +1031,17 @@ class Visitor:
             function = Function(
                 name=name,
                 returns=returns,
+                noreturn=attributes.noreturn,
+                is_explicit=attributes.explicit,
+                is_deleted=attributes.deleted,
                 is_static=is_member_function and not explicit_object,
+                ref_qualifier=ref_qualifier,
                 explicit_object=explicit_object,
+                access=attributes.accessibility,
+                virtuality=attributes.virtuality,
                 is_hidden=is_hidden,
             )
-
-        for attribute in die.attributes:
-            if attribute.name in {
-                "DW_AT_linkage_name",
-                "DW_AT_name",
-                "DW_AT_decl_file",
-                "DW_AT_decl_line",
-                "DW_AT_low_pc",
-                "DW_AT_high_pc",
-                "DW_AT_frame_base",
-                "DW_AT_call_all_calls",
-                "DW_AT_calling_convention",
-                "DW_AT_GNU_all_call_sites",
-                "DW_AT_declaration",
-                "DW_AT_prototyped",
-                "DW_AT_artificial",
-                "DW_AT_specification",
-                "DW_AT_vtable_elem_location",
-                "DW_AT_containing_type",  # used by llvm to link a vtable back to the type for which it was created
-                "DW_AT_external",
-                "DW_AT_inline",
-                "DW_AT_type",
-            }:
-                continue
-
-            match attribute.name:
-                case "DW_AT_noreturn":
-                    function.noreturn = True
-                case "DW_AT_explicit":
-                    function.is_explicit = True
-                case "DW_AT_reference":
-                    function.ref_qualifier = "&"
-                case "DW_AT_rvalue_reference":
-                    function.ref_qualifier = "&&"
-                case "DW_AT_object_pointer":
-                    pass
-                case "DW_AT_abstract_origin":
-                    pass
-                case "DW_AT_accessibility":
-                    function.access = AccessAttribute(attribute.value.as_unsigned_constant())
-                case "DW_AT_virtuality":
-                    function.virtuality = VirtualityAttribute(attribute.value.as_unsigned_constant())
-                    assert function.virtuality != VirtualityAttribute.NONE, "Expected non-NONE virtuality"
-                case "DW_AT_deleted":
-                    function.is_deleted = True
-                case _:
-                    self._unhandled_attribute(die, attribute.name)
+            assert function.virtuality != VirtualityAttribute.NONE, "Expected non-NONE virtuality"
 
         template_params = []
         first_param_seen = False
@@ -1143,16 +1116,15 @@ class Visitor:
             self._functions[key].append(function)
 
         if spec is None and not is_member_function:
-            is_internal = die.find("DW_AT_external") is None and not in_unnamed_namespace(die)
+            is_internal = not attributes.external and not in_unnamed_namespace(die)
             function.is_static = is_internal and not template_params
             function.is_extern_c = die.linkage_name is None and die.short_name != "main" and in_cpp_unit(die)
 
-        if die.find("DW_AT_declaration") is None and not template_params:
-            entity = spec if spec is not None else die
+        if not attributes.declaration and not template_params:
             decl_file = self._decl_file(die)
             function.is_inline = (
-                entity.find("DW_AT_external") is not None
-                and not in_template_specialization(entity)
+                attributes.external
+                and not in_template_specialization(spec if spec is not None else die)
                 and decl_file is not None
                 and decl_file != unit_main_file(die.unit)
             )
@@ -1180,27 +1152,20 @@ class Visitor:
         if not die.decl_file or not die.decl_line:
             raise ValueError("No declaration file or line")
 
-        import_die = die.find("DW_AT_import").as_referenced_die()
+        import_die = self._attributes(die, {"DW_AT_decl_file", "DW_AT_decl_line", "DW_AT_import"}).import_
         assert import_die.tag == "DW_TAG_namespace", (
             f"Expected DW_TAG_namespace for DW_AT_import attribute. Got: {import_die.tag}"
         )
         self.visit(import_die)
         import_ = self._get(import_die)
         imported_module = ImportedModule(name="", import_=import_)
-
-        for attribute in die.attributes:
-            if attribute.name in {"DW_AT_decl_file", "DW_AT_decl_line", "DW_AT_import"}:
-                continue
-
-            self._unhandled_attribute(die, attribute.name)
-
         self._set(die, imported_module)
 
     def visit_imported_declaration(self, die: DWARFDie) -> None:
         if not die.decl_file or not die.decl_line:
             raise ValueError("No declaration file or line")
 
-        import_die = die.find("DW_AT_import").as_referenced_die()
+        import_die = self._attributes(die, {"DW_AT_decl_file", "DW_AT_decl_line", "DW_AT_name", "DW_AT_import"}).import_
         self.visit(import_die)
         import_ = self._get(import_die)
 
@@ -1213,17 +1178,6 @@ class Visitor:
             imported_decl = ImportedDeclaration(name="", import_=self._resolve_type(import_die))
 
         assert imported_decl.import_ is not None, "Expected valid import."
-
-        for attribute in die.attributes:
-            if attribute.name in {
-                "DW_AT_decl_file",
-                "DW_AT_decl_line",
-                "DW_AT_name",
-                "DW_AT_import",
-            }:
-                continue
-
-            self._unhandled_attribute(die, attribute.name)
 
         self._set(die, imported_decl)
 
@@ -1848,6 +1802,12 @@ class Visitor:
         key = (die.unit.is_type_unit, die.offset)
         assert key not in self._objects
         self._objects[key] = obj
+
+    def _attributes(self, die: DWARFDie, handled: set[str]) -> Attributes:
+        for attribute in die.attributes:
+            if attribute.name not in handled:
+                self._unhandled_attribute(die, attribute.name)
+        return parse_attributes(die)
 
     def _unhandled_attribute(self, die: DWARFDie, name: str) -> None:
         if self._strict:
