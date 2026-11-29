@@ -458,15 +458,7 @@ class Visitor:
         if not die.short_name:
             return
 
-        if die.parent and die.parent.tag in {
-            "DW_TAG_class_type",
-            "DW_TAG_enumeration_type",
-            "DW_TAG_union_type",
-            "DW_TAG_structure_type",
-        }:
-            is_member_function = True
-        else:
-            is_member_function = False
+        is_member_function = die.parent.tag in {"DW_TAG_class_type", "DW_TAG_structure_type", "DW_TAG_union_type"}
 
         # If a type, variable, or function declared in a namespace is defined outside the body of the namespace
         # declaration, that type, variable, or function definition entry has a DW_AT_specification attribute whose
