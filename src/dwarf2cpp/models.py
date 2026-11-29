@@ -187,6 +187,7 @@ class Enum(Object):
     base: str | None = None
     values: list[tuple[str, int]] = field(default_factory=list)
     is_class: bool = False
+    alignment: int | None = None
 
 
 @dataclass

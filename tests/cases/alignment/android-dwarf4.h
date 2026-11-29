@@ -3,10 +3,10 @@ using Long32 = long;
 typedef struct {
     int x;
 } Anon8;
-struct Gnu alignas(16) {
+struct alignas(16) Gnu {
     int x;
 };
-struct Holder alignas(64) {
+struct alignas(64) Holder {
     alignas(16) Int16 value;
     alignas(32) Long32 wide;
     alignas(8) Anon8 anon;

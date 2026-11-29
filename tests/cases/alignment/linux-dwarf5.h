@@ -1,12 +1,12 @@
-using Int16 alignas(16) = int;
-using Long32 alignas(32) = long;
+using Int16 __attribute__((aligned(16))) = int;
+using Long32 __attribute__((aligned(32))) = long;
 typedef struct {
     int x;
-} Anon8 alignas(8);
-struct Gnu alignas(16) {
+} Anon8 __attribute__((aligned(8)));
+struct alignas(16) Gnu {
     int x;
 };
-struct Holder alignas(64) {
+struct alignas(64) Holder {
     alignas(16) Int16 value;
     alignas(32) Long32 wide;
     alignas(8) Anon8 anon;

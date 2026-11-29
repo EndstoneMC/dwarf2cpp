@@ -1,6 +1,6 @@
 struct Empty {
 };
-struct Aligned alignas(32) {
+struct alignas(32) Aligned {
     int x;
 };
 struct AlignedMember {

@@ -433,6 +433,8 @@ class Visitor:
                     enum.base = self._resolve_type(attribute.value.as_referenced_die())
                 case "DW_AT_enum_class":
                     enum.is_class = True
+                case "DW_AT_alignment":
+                    enum.alignment = attribute.value.as_constant()
                 case _:
                     raise ValueError(f"Unhandled attribute {attribute.name}")
 
