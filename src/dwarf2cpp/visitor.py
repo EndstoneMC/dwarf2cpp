@@ -34,11 +34,30 @@ from .models import (
     Union,
     fold_pack_parameters,
 )
-from .post_process import TypeNames, specialization_name, spelled_argument, template_name, unqualified_name
+from .post_process import (
+    PARAMETER_TAGS,
+    TypeNames,
+    specialization_name,
+    spelled_argument,
+    template_name,
+    unqualified_name,
+)
 
 logger = logging.getLogger("dwarf2cpp")
 
 DW_ATE_FLOAT = 0x04
+NAMESPACE_MEMBER_TAGS = {
+    "DW_TAG_typedef",
+    "DW_TAG_template_alias",
+    "DW_TAG_class_type",
+    "DW_TAG_enumeration_type",
+    "DW_TAG_union_type",
+    "DW_TAG_structure_type",
+    "DW_TAG_variable",
+    "DW_TAG_subprogram",
+    "DW_TAG_imported_module",
+    "DW_TAG_imported_declaration",
+}
 
 RECORD_TAGS = {"DW_TAG_class_type", "DW_TAG_structure_type", "DW_TAG_union_type"}
 
@@ -60,6 +79,7 @@ def double_to_str(value: float) -> str:
 def base_type(die: DWARFDie) -> DWARFDie:
     while die.tag in {
         "DW_TAG_typedef",
+        "DW_TAG_template_alias",
         "DW_TAG_const_type",
         "DW_TAG_volatile_type",
         "DW_TAG_atomic_type",
@@ -221,17 +241,7 @@ class Visitor:
         for child in die.children:
             if child.tag == "DW_TAG_namespace":
                 self.visit(child)
-            elif child.tag in {
-                "DW_TAG_typedef",
-                "DW_TAG_class_type",
-                "DW_TAG_enumeration_type",
-                "DW_TAG_union_type",
-                "DW_TAG_structure_type",
-                "DW_TAG_variable",
-                "DW_TAG_subprogram",
-                "DW_TAG_imported_module",
-                "DW_TAG_imported_declaration",
-            }:
+            elif child.tag in NAMESPACE_MEMBER_TAGS:
                 decl_file, decl_line = child.decl_file, child.decl_line
                 if not decl_file or not decl_line:
                     continue
@@ -296,17 +306,7 @@ class Visitor:
                 assert member.parent is None, "Already has a parent"
                 member.parent = namespace
 
-            elif child.tag in {
-                "DW_TAG_typedef",
-                "DW_TAG_class_type",
-                "DW_TAG_enumeration_type",
-                "DW_TAG_union_type",
-                "DW_TAG_structure_type",
-                "DW_TAG_variable",
-                "DW_TAG_subprogram",
-                "DW_TAG_imported_module",
-                "DW_TAG_imported_declaration",
-            }:
+            elif child.tag in NAMESPACE_MEMBER_TAGS:
                 decl_file, decl_line = child.decl_file, child.decl_line
                 if not decl_file or not decl_line:
                     continue
@@ -371,6 +371,18 @@ class Visitor:
                     raise ValueError(f"Unhandled attribute {attribute.name}")
 
         self._set(die, typedef)
+
+    def visit_template_alias(self, die: DWARFDie) -> None:
+        template_params = [c for c in die.children if c.tag in PARAMETER_TAGS]
+        if len(template_params) != len(die.children):
+            raise ValueError(f"Unhandled child tags {[c.tag for c in die.children]}")
+
+        self.visit_typedef(die)
+        if typedef := self._get(die):
+            typedef.template = Template(name="")
+            for template_param in template_params:
+                self.visit(template_param)
+                typedef.template.parameters.append(self._get(template_param))
 
     def visit_class_type(self, die: DWARFDie) -> None:
         self._handle_struct(die, Class)
@@ -583,6 +595,7 @@ class Visitor:
                 "DW_TAG_inlined_subroutine",
                 "DW_TAG_call_site",
                 "DW_TAG_typedef",
+                "DW_TAG_template_alias",
                 "DW_TAG_imported_module",
                 "DW_TAG_imported_declaration",
                 "DW_TAG_enumeration_type",
@@ -997,6 +1010,7 @@ class Visitor:
         for child in die.children:
             if child.tag in {
                 "DW_TAG_typedef",
+                "DW_TAG_template_alias",
                 "DW_TAG_class_type",
                 "DW_TAG_enumeration_type",
                 "DW_TAG_union_type",

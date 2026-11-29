@@ -11,7 +11,8 @@ PARAMETER_TAGS = {
     "DW_TAG_GNU_template_template_param",
     PACK_TAG,
 }
-QUALIFIED_TAGS = CLASS_TAGS | {"DW_TAG_enumeration_type", "DW_TAG_typedef", "DW_TAG_namespace"}
+ALIAS_TAGS = {"DW_TAG_typedef", "DW_TAG_template_alias"}
+QUALIFIED_TAGS = CLASS_TAGS | ALIAS_TAGS | {"DW_TAG_enumeration_type", "DW_TAG_namespace"}
 SCOPE_TAGS = CLASS_TAGS | {"DW_TAG_namespace"}
 
 OPERATORS_WITH_ANGLES = [
@@ -148,7 +149,7 @@ def mentioned(die: DWARFDie) -> list[DWARFDie]:
     dies = []
     if die.tag in QUALIFIED_TAGS and (parent := die.parent) is not None and parent.tag in SCOPE_TAGS:
         dies.append(parent)
-    if die.tag != "DW_TAG_typedef" and (value := die.find("DW_AT_type")) is not None:
+    if die.tag not in ALIAS_TAGS and (value := die.find("DW_AT_type")) is not None:
         dies.append(value.as_referenced_die())
     if die.tag == "DW_TAG_ptr_to_member_type" and (value := die.find("DW_AT_containing_type")) is not None:
         dies.append(value.as_referenced_die())
@@ -157,7 +158,7 @@ def mentioned(die: DWARFDie) -> list[DWARFDie]:
         dies += [c for c in die.children if c.tag == "DW_TAG_formal_parameter"]
     elif die.tag == PACK_TAG:
         dies += die.children
-    elif die.tag in CLASS_TAGS:
+    elif die.tag in CLASS_TAGS or die.tag == "DW_TAG_template_alias":
         dies += [c for c in die.children if c.tag in PARAMETER_TAGS]
     return [d for d in dies if d is not None]
 

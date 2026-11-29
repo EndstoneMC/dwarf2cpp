@@ -1,3 +1,8 @@
+{%- if obj.template -%}
+{%- with obj = obj.template -%}
+{% include "template.jinja" with context %}
+{% endwith -%}
+{%- endif -%}
 {%- set alignas = " alignas({})".format(obj.alignment) if obj.alignment else "" -%}
 {%- if obj.value is none or obj.value is string -%}
   using {{ obj.name }}{{ alignas }} = {{ obj.value if obj.value else "void" }}
