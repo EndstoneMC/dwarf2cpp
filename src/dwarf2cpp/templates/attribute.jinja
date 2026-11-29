@@ -1,5 +1,7 @@
 {{- "template<>\n" if obj.template -}}
 {{- "static " if obj.is_static -}}
+{{- "inline " if obj.is_inline -}}
+{{- "constexpr " if obj.is_constexpr -}}
 {{- "alignas({}) ".format(obj.alignment) if obj.alignment -}}
 {%- if obj.type is string or obj.type is sequence -%}
   {{ obj.type | insert_name(obj.name) }}

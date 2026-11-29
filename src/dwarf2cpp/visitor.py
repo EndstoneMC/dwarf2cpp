@@ -36,6 +36,8 @@ from .models import (
 
 logger = logging.getLogger("dwarf2cpp")
 
+DW_ATE_FLOAT = 0x04
+
 
 def float_to_str(value: float) -> str:
     s = f"{value:.7f}".rstrip("0")
@@ -49,6 +51,17 @@ def double_to_str(value: float) -> str:
     if s[-1] == ".":
         s += "0"
     return s
+
+
+def base_type(die: DWARFDie) -> DWARFDie:
+    while die.tag in {
+        "DW_TAG_typedef",
+        "DW_TAG_const_type",
+        "DW_TAG_volatile_type",
+        "DW_TAG_atomic_type",
+    } and (ty := die.find("DW_AT_type")):
+        die = ty.as_referenced_die().resolve_type_unit_reference()
+    return die
 
 
 def implicit_enum_base(enum: Enum) -> str | None:
@@ -896,6 +909,17 @@ class Visitor:
             for template_param in template_params:
                 self.visit(template_param)
                 variable.template.parameters.append(self._get(template_param))
+
+        if variable.default_value is not None and die.parent.tag in {
+            "DW_TAG_class_type",
+            "DW_TAG_structure_type",
+            "DW_TAG_union_type",
+        }:
+            if ty.tag != "DW_TAG_const_type":
+                variable.is_inline = True
+            elif (encoding := base_type(ty).find("DW_AT_encoding")) and encoding.as_constant() == DW_ATE_FLOAT:
+                variable.is_constexpr = True
+                variable.type = self._resolve_type(ty.find("DW_AT_type").as_referenced_die(), split=True)
 
         self._set(die, variable)
 

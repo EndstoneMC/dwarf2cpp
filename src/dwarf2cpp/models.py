@@ -58,6 +58,8 @@ class Attribute(Object):
     alignment: int | None = None
     bit_size: int | None = None
     is_static: bool = False
+    is_inline: bool = False
+    is_constexpr: bool = False
 
     def merge(self, other: Object) -> bool:
         if not isinstance(other, Attribute):
@@ -72,6 +74,8 @@ class Attribute(Object):
         self.alignment = self.alignment or other.alignment
         self.bit_size = self.bit_size or other.bit_size
         self.is_static = self.is_static or other.is_static
+        self.is_inline = self.is_inline or other.is_inline
+        self.is_constexpr = self.is_constexpr or other.is_constexpr
         return True
 
 
