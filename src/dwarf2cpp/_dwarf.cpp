@@ -307,6 +307,13 @@ Returns:
                  std::string message = toString(e.takeError());
                  throw nb::value_error(message.c_str());
              })
+        .def("as_section_offset",
+             [](const llvm::DWARFFormValue &self) -> uint64_t {
+                 if (auto offset = self.getAsSectionOffset(); offset) {
+                     return offset.value();
+                 }
+                 throw nb::value_error("Invalid section offset value");
+             })
         .def("as_constant", [](const llvm::DWARFFormValue &self) -> nb::int_ {
             if (auto s = self.getAsSignedConstant(); s) {
                 return nb::int_(s.value());
