@@ -1,6 +1,7 @@
+#include "DWARFTypePrinter.h"
+
 #include <llvm/DebugInfo/DWARF/DWARFContext.h>
 #include <llvm/DebugInfo/DWARF/DWARFDie.h>
-#include <llvm/DebugInfo/DWARF/DWARFTypePrinter.h>
 #include <llvm/DebugInfo/DWARF/DWARFTypeUnit.h>
 #include <llvm/Demangle/Demangle.h>
 
@@ -113,7 +114,7 @@ public:
 private:
     std::string buffer;
     llvm::raw_string_ostream os;
-    llvm::DWARFTypePrinter<llvm::DWARFDie> printer;
+    dwarf2cpp::DWARFTypePrinter<llvm::DWARFDie> printer;
 };
 
 NB_MODULE(_dwarf, m) {

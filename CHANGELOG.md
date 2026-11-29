@@ -33,6 +33,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Read DWARF 5 type units, and stopped repeating the members of their skeleton declarations
 - Printed out-of-line member function definitions that sit in another file or on another line than their declaration
 - Stopped crashing on a compile unit without a compilation directory, placed DWARF 4 type-unit types under their files, and matched `--base-dir` by whole path components
+- Printed arrays of function pointers, `__restrict` pointers and `_Atomic` types in full
 
 ## [0.1.0] - 2026-05-16
 
