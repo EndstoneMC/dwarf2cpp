@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Fixed crashes on template arguments wider than 64 bits and on packs of template template parameters
 - Dropped defaulted template arguments of any template where DWARF marks them, and kept the ones that are not defaulted, such as a fixed `gsl::span` extent
 - Stopped qualifying names with the namespace they are declared in, which also fixes `(anonymous namespace)` in types
+- Named the parameters of declarations from their own definition, including constructors, destructors and variadic functions, and stopped taking names from an unrelated function in another unit's unnamed namespace
 
 ## [0.1.0] - 2026-05-16
 

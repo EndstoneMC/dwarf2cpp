@@ -2,7 +2,7 @@
 int sink(int);
 int ext(int);
 struct S {
-    S(int, int);
+    S(int w, int h);
     ~S();
     void set(int defName);
     static int sf(int a, int b);
@@ -10,7 +10,7 @@ struct S {
     void unnamedDef(int);
     int unused(int u1, int, int u3);
     int variadic(int n, ...);
-    int varInline(int, ...);
+    int varInline(int n, ...);
 };
 template<typename... A>
 int pack<int, double, char>(int args, double args, char args);
@@ -27,7 +27,7 @@ struct VB {
     int v;
 };
 struct VD : virtual VB {
-    VD(int);
+    VD(int q);
 };
 int cfun(int cx);
 namespace {
@@ -46,7 +46,7 @@ void H::m(int defM);
 int H::sm(int defS);
 namespace {
 struct Impl {
-    int run(int caseRun);
+    int run(int);
     int walk(int defsWalk);
 };
 } // namespace anonymous
@@ -55,7 +55,7 @@ int useDefs(int q);
 int hfree(int defFree);
 int hc(int defC);
 struct H {
-    H(int);
+    H(int defW);
     ~H();
     void m(int defM);
     int im(int);

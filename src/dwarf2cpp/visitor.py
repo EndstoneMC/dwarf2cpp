@@ -39,6 +39,8 @@ logger = logging.getLogger("dwarf2cpp")
 
 DW_ATE_FLOAT = 0x04
 
+RECORD_TAGS = {"DW_TAG_class_type", "DW_TAG_structure_type", "DW_TAG_union_type"}
+
 
 def float_to_str(value: float) -> str:
     s = f"{value:.7f}".rstrip("0")
@@ -76,6 +78,41 @@ def implicit_enum_base(enum: Enum) -> str | None:
     return "int" if min(values) >= -(2**31) and max(values) < 2**31 else None
 
 
+def positional(function: Function) -> list[Parameter]:
+    return [parameter for parameter in function.parameters if parameter.kind == ParameterKind.POSITIONAL]
+
+
+def copy_parameter_names(source: Function, target: Function) -> None:
+    sources, targets = positional(source), positional(target)
+    if len(sources) != len(targets):
+        return
+
+    for s, t in zip(sources, targets):
+        if t.name is None:
+            t.name = s.name
+
+
+def in_unnamed_namespace(die: DWARFDie) -> bool:
+    parent = die.parent
+    while parent is not None:
+        if parent.tag == "DW_TAG_namespace" and parent.find("DW_AT_name") is None:
+            return True
+        parent = parent.parent
+    return False
+
+
+def function_key(declaration: DWARFDie) -> str | tuple[int, str] | None:
+    key = declaration.linkage_name
+    if key is None and declaration.parent.tag not in RECORD_TAGS:
+        key = declaration.short_name
+    if key is None:
+        return None
+
+    if declaration.find("DW_AT_external") is None or in_unnamed_namespace(declaration):
+        return declaration.unit.offset, key
+    return key
+
+
 class Visitor:
     """
     Visitor iterators on compile units to extract data from them.
@@ -86,7 +123,7 @@ class Visitor:
         self._files: dict[str, dict[int, list[Object]]] = defaultdict(lambda: defaultdict(list))
         self._base_dir = base_dir
         self._objects = {}
-        self._functions: dict[str, list[Function]] = defaultdict(list)
+        self._functions: dict[str | tuple[int, str], list[Function]] = defaultdict(list)
         self._templates: dict[str | int, dict[int, list[Template]]] = defaultdict(lambda: defaultdict(list))
         self._types = {}
         self.type_names = TypeNames()
@@ -127,23 +164,11 @@ class Visitor:
             pbar.set_description_str(f"Visiting compile unit {rel_path}")
             self.visit(cu_die)
 
-        for key, functions in self._functions.items():
-            # collect param names
-            param_names = []
-            for function in functions:
-                if not param_names:
-                    param_names = [param.name for param in function.parameters]
-                else:
-                    assert len(param_names) == len(function.parameters), "Parameter count mismatch"
-                    for i, param in enumerate(function.parameters):
-                        if param_names[i] is None and param.name is not None:
-                            param_names[i] = param.name
-
-            # sync param names
-            for function in functions:
-                for i, param in enumerate(function.parameters):
-                    if param.name is None:
-                        param.name = param_names[i]
+        for first, *others in self._functions.values():
+            for other in others:
+                copy_parameter_names(other, first)
+            for other in others:
+                copy_parameter_names(first, other)
 
         # merge file with others that have the same relative path
         for path, file in self._files.items():
@@ -605,22 +630,10 @@ class Visitor:
                 case _:
                     raise ValueError(f"Unhandled child tag {child.tag}")
 
-        # group functions to sync parameter names
-        key = None
-        if die.linkage_name:
-            # c++ functions with external linkage
-            key = f"{die.linkage_name}@{len(function.parameters)}"
-        elif die.find("DW_AT_external") and not is_member_function and die.short_name:
-            # c functions with external linkage
-            key = f"{die.short_name}@{len(function.parameters)}"
-
-        if key:
+        if spec is not None:
+            copy_parameter_names(function, declaration)
+        if key := function_key(spec if spec is not None else die):
             self._functions[key].append(function)
-            # if this is a definition of a class constructor, it has a DW_AT_specification pointing to the
-            # declaration with no DW_AT_linkage_name. Since we know the relationship, we can manually add the
-            # declaration to the function map
-            if spec and not spec.linkage_name:
-                self._functions[key].append(self._get(spec))
 
         if template_params:
             function.template = Template(name="")  # without declaration as there is no trivial way to infer that

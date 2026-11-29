@@ -1,8 +1,8 @@
 struct Movable {
     Movable();
-    explicit Movable(int);
+    explicit Movable(int value);
     Movable(const Movable &) = delete;
-    Movable(Movable &&);
+    Movable(Movable && other);
     Movable & operator=(const Movable &) = delete;
     Movable & operator=(Movable && other);
     ~Movable();
@@ -16,8 +16,8 @@ struct Defaulted {
     int x;
 };
 struct Converting {
-    Converting(int);
-    Converting(const char *, int);
+    Converting(int value);
+    Converting(const char * text, int length);
     int value;
 };
 Defaulted defaulted;
