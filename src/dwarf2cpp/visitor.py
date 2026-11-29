@@ -708,7 +708,8 @@ class Visitor:
         param = TemplateParameter(TemplateParameterKind.CONSTANT, name=die.short_name)
         param.type = self._resolve_type(die.find("DW_AT_type").as_referenced_die())
 
-        if value := die.find("DW_AT_const_value"):
+        value = die.find("DW_AT_const_value")
+        if value and not value.form.startswith("DW_FORM_block"):
             param.value = value.as_constant()
 
         for attribute in die.attributes:
@@ -739,24 +740,24 @@ class Visitor:
 
         parameters = []
         for child in die.children:
-            if child.tag == "DW_TAG_template_type_parameter":
-                self.visit(child)
-                p = self._get(child)
-                parameters.append(p)
-            elif child.tag == "DW_TAG_template_value_parameter":
-                self.visit(child)
-                p = self._get(child)
-                parameters.append(p)
-            else:
+            if child.tag not in {
+                "DW_TAG_template_type_parameter",
+                "DW_TAG_template_value_parameter",
+                "DW_TAG_GNU_template_template_param",
+            }:
                 raise ValueError(f"Unhandled child tag {child.tag}")
+
+            self.visit(child)
+            parameters.append(self._get(child))
 
         if parameters:
             assert all(p.kind == parameters[0].kind for p in parameters), "Parameter kind mismatch"
-            if all(p.value is not None for p in parameters):
-                if all(p.type == parameters[0].type for p in parameters):
-                    param.type = parameters[0].type
-                else:
-                    param.type = "auto"
+            match parameters[0].kind:
+                case TemplateParameterKind.CONSTANT:
+                    types = {p.type for p in parameters}
+                    param.type = types.pop() if len(types) == 1 else "auto"
+                case TemplateParameterKind.TEMPLATE:
+                    param.type = "template<typename...> class"
 
             param.parameters = parameters
 
@@ -893,6 +894,7 @@ class Visitor:
                 "DW_TAG_template_type_parameter",
                 "DW_TAG_template_value_parameter",
                 "DW_TAG_GNU_template_parameter_pack",
+                "DW_TAG_GNU_template_template_param",
             }:
                 template_params.append(child)
             else:
