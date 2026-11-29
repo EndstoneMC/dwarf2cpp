@@ -24,3 +24,11 @@ int use()
 {
     return size_of<Box>;
 }
+
+template <typename T>
+Box<T> boxed{};
+
+Box<int>* use_boxed()
+{
+    return &boxed<int>;
+}
