@@ -5,21 +5,21 @@ enum class Mode {
 struct Widget {
     int get();
 };
-template<void (*)() F>
+template<void (*F)()>
 struct Callback; 
 template<>
 struct Callback<&callback> {
     int x;
 };
 Callback<&callback> on_callback;
-template<int (Widget::*)() F>
+template<int (Widget::*F)()>
 struct Method; 
 template<>
 struct Method<&Widget::get> {
     int x;
 };
 Method<&Widget::get> on_get;
-template<bool B = 1, char C = 97, Mode M = 1, short S = -1, unsigned long U = 18446744073709551615>
+template<bool B = true, char C = 'a', Mode M = (Mode)1, short S = (short)-1, unsigned long U = 18446744073709551615UL>
 struct Values; 
 template<>
 struct Values<> {

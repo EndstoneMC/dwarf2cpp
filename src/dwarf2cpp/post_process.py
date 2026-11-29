@@ -68,6 +68,44 @@ def split_template_name(text: str) -> tuple[str, list[str]] | None:
     return text[:start], [text[a + 1 : b].strip() for a, b in pairwise([start, *commas, len(text) - 1])]
 
 
+def expand_packs(parameters: list[DWARFDie]) -> list[DWARFDie]:
+    """The template parameter DIEs with each pack replaced by its elements, one per template argument."""
+    result = []
+    for parameter in parameters:
+        if parameter.tag == PACK_TAG:
+            result += parameter.children
+        else:
+            result.append(parameter)
+    return result
+
+
+def unqualified_name(die: DWARFDie) -> str:
+    """The name of die with its template arguments, which Clang leaves out of variables and simple template names."""
+    printer = DWARFTypePrinter()
+    printer.append_unqualified_name(die)
+    return str(printer).strip()
+
+
+def template_arguments(die: DWARFDie) -> list[str] | None:
+    """The template arguments of a specialization as its name spells them, one per expanded parameter."""
+    parameters = expand_packs([c for c in die.children if c.tag in PARAMETER_TAGS])
+    split = split_template_name(unqualified_name(die))
+    if split is None or len(split[1]) != len(parameters):
+        return None
+    return split[1]
+
+
+def spelled_argument(parameter: DWARFDie) -> str | None:
+    """The argument of one template parameter DIE as its specialization's name spells it."""
+    owner = parameter.parent
+    if owner.tag == PACK_TAG:
+        owner = owner.parent
+    if (arguments := template_arguments(owner)) is None:
+        return None
+    offsets = [p.offset for p in expand_packs([c for c in owner.children if c.tag in PARAMETER_TAGS])]
+    return arguments[offsets.index(parameter.offset)] or None
+
+
 def closing(text: str, start: int) -> int | None:
     """The end of the template argument list that the `<` just before start opens."""
     depth = 1
@@ -150,7 +188,7 @@ class TypeNames:
             return
 
         head, arguments = split
-        if len(arguments) != sum(len(p.children) if p.tag == PACK_TAG else 1 for p in parameters):
+        if len(arguments) != len(expand_packs(parameters)):
             return
 
         defaulted = 0

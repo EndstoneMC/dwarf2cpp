@@ -3,11 +3,13 @@ template<
   {%- if parameter.kind == "type" -%}
     typename{{ " " ~ parameter.name if parameter.name }}{{ " = {}".format(parameter.default) if parameter.default is not none }}
   {%- elif parameter.kind == "constant" -%}
-    {{ parameter.type }}{{ " " ~ parameter.name if parameter.name }}{{ " = {}".format(parameter.default) if parameter.default is not none }}
+    {{ parameter.type | insert_name(parameter.name or "") }}{{ " = {}".format(parameter.default) if parameter.default is not none }}
   {%- elif parameter.kind == "pack" -%}
-    {{ parameter.type or "typename" }}...{{ " " ~ parameter.name if parameter.name }}
+    {%- set type = parameter.type or "typename" -%}
+    {%- set before, after = (type, "") if type is string else type -%}
+    {{ before }}...{{ " " ~ parameter.name if parameter.name }}{{ after }}
   {%- elif parameter.kind == "template" -%}
-    template<typename> class{{ " " ~ parameter.name if parameter.name }}{{ " = {}".format(parameter.default) if parameter.default is not none }}
+    template<typename...> class{{ " " ~ parameter.name if parameter.name }}{{ " = {}".format(parameter.default) if parameter.default is not none }}
   {%- endif -%}
   {%- if not loop.last -%}, {% endif -%}
 {%- endfor -%}

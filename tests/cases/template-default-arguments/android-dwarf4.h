@@ -43,7 +43,7 @@ struct error_code {
 } // namespace __1
 } // namespace std
 namespace gsl {
-template<typename T, unsigned long Extent = 18446744073709551615>
+template<typename T, unsigned long Extent = 18446744073709551615UL>
 struct span; 
 template<>
 struct span<int, 18446744073709551615UL> {
@@ -59,7 +59,7 @@ enum qualifier {
     packed_highp = 0,
     defaultp = 0,
 };
-template<int L, typename T, qualifier Q = 0>
+template<int L, typename T, qualifier Q = (qualifier)0>
 struct vec; 
 template<>
 struct vec<2, int, (qualifier)0> {

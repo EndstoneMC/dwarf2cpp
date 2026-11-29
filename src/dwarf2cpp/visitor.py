@@ -33,7 +33,7 @@ from .models import (
     TypeDef,
     Union,
 )
-from .post_process import TypeNames
+from .post_process import TypeNames, spelled_argument
 
 logger = logging.getLogger("dwarf2cpp")
 
@@ -721,11 +721,13 @@ class Visitor:
 
     def visit_template_value_parameter(self, die: DWARFDie) -> None:
         param = TemplateParameter(TemplateParameterKind.CONSTANT, name=die.short_name)
-        param.type = self._resolve_type(die.find("DW_AT_type").as_referenced_die())
+        param.type = self._resolve_type(die.find("DW_AT_type").as_referenced_die(), split=True)
 
         value = die.find("DW_AT_const_value")
-        if value and not value.form.startswith("DW_FORM_block"):
-            param.value = value.as_constant()
+        if (spelled := spelled_argument(die)) is not None:
+            param.value = spelled
+        elif value and not value.form.startswith("DW_FORM_block"):
+            param.value = str(value.as_constant())
 
         for attribute in die.attributes:
             if attribute.name in {"DW_AT_name", "DW_AT_type", "DW_AT_const_value", "DW_AT_location"}:

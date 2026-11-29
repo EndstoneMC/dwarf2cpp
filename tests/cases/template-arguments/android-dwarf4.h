@@ -18,7 +18,7 @@ struct Pack<Box, Box> {
     int x;
 };
 Pack<Box, Box> pack;
-template<template<typename> class T>
+template<template<typename...> class T>
 int size_of; 
 template<>
 int size_of;

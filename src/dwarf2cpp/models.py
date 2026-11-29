@@ -227,7 +227,7 @@ class TemplateParameter:
     kind: TemplateParameterKind
     name: str | None = None
     default: str | None = None
-    type: str | None = None
+    type: str | tuple[str, str] | None = None
     value: str | None = None
     parameters: list["TemplateParameter"] = field(default_factory=list)
 
