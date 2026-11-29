@@ -13,7 +13,6 @@ from ._dwarf import (
     DWARFContext,
     DWARFDie,
     DWARFTypePrinter,
-    InlineAttribute,
     VirtualityAttribute,
 )
 from .models import (
@@ -477,16 +476,12 @@ class Visitor:
                 "DW_AT_vtable_elem_location",
                 "DW_AT_containing_type",  # used by llvm to link a vtable back to the type for which it was created
                 "DW_AT_external",
+                "DW_AT_inline",
                 "DW_AT_type",
             }:
                 continue
 
             match attribute.name:
-                case "DW_AT_inline":
-                    function.is_inline = InlineAttribute(attribute.value.as_constant()) in {
-                        InlineAttribute.DECLARED_NOT_INLINED,
-                        InlineAttribute.DECLARED_INLINED,
-                    }
                 case "DW_AT_noreturn":
                     function.noreturn = True
                 case "DW_AT_explicit":

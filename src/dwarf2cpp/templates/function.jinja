@@ -6,7 +6,6 @@
 {{- "[[noreturn]] " if obj.noreturn -}}
 {{- "virtual " if obj.virtuality -}}
 {{- "explicit " if obj.is_explicit -}}
-{{- "inline " if obj.is_inline -}}
 {{- "static " if obj.is_static -}}
 {{- obj.returns ~ " " if obj.returns -}}
 {{ obj.name }}(
