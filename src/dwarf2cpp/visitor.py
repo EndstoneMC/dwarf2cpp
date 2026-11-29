@@ -120,16 +120,29 @@ def constant_integer(value: DWARFFormValue, signed: bool) -> int:
     return value.as_constant()
 
 
+def special_float_literal(negative: bool, fraction: int, fraction_bits: int, suffix: str) -> str:
+    sign = "-" if negative else ""
+    if fraction == 0:
+        return f"{sign}__builtin_huge_val{suffix}()"
+    quiet_bit = 1 << (fraction_bits - 1)
+    payload = fraction & (quiet_bit - 1)
+    builtin = "nan" if fraction & quiet_bit else "nans"
+    return f'{sign}__builtin_{builtin}{suffix}("{hex(payload) if payload else ""}")'
+
+
 def float_literal(bits: int, size: int) -> str:
-    fmt = "<f" if size == 4 else "<d"
+    fmt, fraction_bits, suffix = ("<f", 23, "f") if size == 4 else ("<d", 52, "")
     value = struct.unpack(fmt, bits.to_bytes(size, "little"))[0]
     if not math.isfinite(value):
-        return str(value)
+        return special_float_literal(bits >> (8 * size - 1), bits & ((1 << fraction_bits) - 1), fraction_bits, suffix)
 
     for digits in range(1, 18):
         text = f"{value:.{digits}g}"
-        if struct.unpack(fmt, struct.pack(fmt, float(text)))[0] == value:
-            break
+        try:
+            if struct.unpack(fmt, struct.pack(fmt, float(text)))[0] == value:
+                break
+        except OverflowError:
+            continue
     return text if "." in text or "e" in text else text + ".0"
 
 
@@ -143,14 +156,15 @@ def long_double_literal(data: bytes) -> str:
         fraction_bits, integer_bit, digits = 112, int(exponent != 0), 36
 
     fraction = bits & ((1 << fraction_bits) - 1)
-    sign = "-" if bits >> (8 * len(data) - 1) else ""
+    negative = bool(bits >> (8 * len(data) - 1))
     if exponent == 0x7FFF:
-        return f"{sign}inf" if fraction == 0 else "nan"
+        return special_float_literal(negative, fraction, fraction_bits, "l")
 
     significand = (integer_bit << fraction_bits) | fraction
     value = Fraction(significand) * Fraction(2) ** (max(exponent, 1) - 16383 - fraction_bits)
     with localcontext(prec=digits):
         text = str((Decimal(value.numerator) / value.denominator).normalize())
+    sign = "-" if negative else ""
     return f"{sign}{text if '.' in text or 'E' in text else text + '.0'}L"
 
 
