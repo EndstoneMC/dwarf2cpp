@@ -1,6 +1,7 @@
 {%- if obj.definition -%}
 {{ obj.definition }}
 {%- else -%}
+{%- if obj.parameters -%}
 template<
 {%- for parameter in obj.parameters -%}
   {%- if parameter.kind == "type" -%}
@@ -17,8 +18,9 @@ template<
   {%- if not loop.last -%}, {% endif -%}
 {%- endfor -%}
 >
-{%- if obj.declaration %}
-{% with obj = obj.declaration -%}
+{%- endif -%}
+{%- if obj.declaration -%}
+{{ "\n" if obj.parameters }}{% with obj = obj.declaration -%}
   {%- include "{}.jinja".format(obj.kind) with context -%}
 {%- endwith -%}
 {%- endif -%}

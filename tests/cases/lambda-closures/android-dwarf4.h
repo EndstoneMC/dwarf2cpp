@@ -2,8 +2,7 @@ int sink(int);
 static auto add = [](int a, int b) -> int {};
 static auto counter = [/* int */ n]() mutable -> int {};
 static auto twice = /* class {
-    template<typename x:auto>
-    auto operator()(x:auto x) const;
+    auto operator()(auto x) const;
 
 public:
     template<>

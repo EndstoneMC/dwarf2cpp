@@ -101,6 +101,11 @@ def specialization_name(name: str) -> str:
     return name
 
 
+def is_invented(name: str | None) -> bool:
+    """Is name the one Clang invents for an abbreviated template's `auto` parameter, `x:auto` or `auto:1`?"""
+    return bool(name) and (name.endswith(":auto") or name.startswith("auto:"))
+
+
 def unqualified_name(die: DWARFDie) -> str:
     """The name of die with its template arguments, which Clang leaves out of variables and simple template names."""
     printer = DWARFTypePrinter()

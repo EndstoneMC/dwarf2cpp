@@ -45,6 +45,7 @@ from .models import (
 from .post_process import (
     PARAMETER_TAGS,
     TypeNames,
+    is_invented,
     specialization_name,
     spelled_argument,
     template_name,
@@ -938,7 +939,7 @@ class Visitor:
             names = [p.short_name for p in template_params]
             pattern = None
             if die.linkage_name and all(names):
-                pattern = demangle_function_pattern(die.linkage_name, names)
+                pattern = demangle_function_pattern(die.linkage_name, ["auto" if is_invented(n) else n for n in names])
             declaration = None
             if spec is None:
                 function.name = unqualified_name(die)
@@ -1136,7 +1137,9 @@ class Visitor:
 
         # make a copy for template declaration
         primary = copy.copy(template)
-        primary.parameters = [p.to_declaration() for p in template.parameters]
+        primary.parameters = [
+            p.to_declaration() for p in template.parameters if template.pattern is None or not is_invented(p.name)
+        ]
 
         # try to merge with existing templates
         for t in templates:
