@@ -1,17 +1,7 @@
 namespace std {
 inline namespace __1 {
 template<typename T>
-struct allocator; 
-template<>
-struct allocator<int> {
-    int x;
-}; 
-template<>
-struct allocator<vector<int> > {
-    int x;
-}; 
-template<>
-struct allocator<float> {
+struct allocator {
     int x;
 };
 template<typename C, typename Traits = char_traits<char>, typename Alloc = allocator<char>>
@@ -20,22 +10,10 @@ template<>
 struct basic_string<char, char_traits<char>, allocator<char> > {
     char * data;
 };
-template<typename T, typename Alloc = allocator<int>>
-struct vector; 
-template<>
-struct vector<int, allocator<int> > {
-    int * begin;
-    allocator<int> alloc;
-}; 
-template<>
-struct vector<vector<int>, allocator<vector<int> > > {
-    vector<int> * begin;
-    allocator<vector<int> > alloc;
-}; 
-template<>
-struct vector<float, allocator<float> > {
-    float * begin;
-    allocator<float> alloc;
+template<typename T, typename Alloc = allocator<T>>
+struct vector {
+    T * begin;
+    Alloc alloc;
 };
 struct error_code {
     int value;
@@ -44,14 +22,8 @@ struct error_code {
 } // namespace std
 namespace gsl {
 template<typename T, unsigned long Extent = 18446744073709551615UL>
-struct span; 
-template<>
-struct span<int, 18446744073709551615UL> {
-    int * data;
-}; 
-template<>
-struct span<int, 4UL> {
-    int * data;
+struct span {
+    T * data;
 };
 } // namespace gsl
 namespace glm {
@@ -60,14 +32,8 @@ enum qualifier {
     defaultp = 0,
 };
 template<int L, typename T, qualifier Q = (qualifier)0>
-struct vec; 
-template<>
-struct vec<2, int, (qualifier)0> {
-    int v[2];
-}; 
-template<>
-struct vec<3, float, (qualifier)0> {
-    float v[3];
+struct vec {
+    T v[L];
 };
 struct Bounds {
     vec3 min;
@@ -88,18 +54,8 @@ struct Loader {
 } // namespace Bedrock
 namespace lib {
 template<typename T, int Capacity = 8>
-struct Buffer; 
-template<>
-struct Buffer<char, 8> {
-    char items[8];
-}; 
-template<>
-struct Buffer<int, 8> {
-    int items[8];
-}; 
-template<>
-struct Buffer<int, 4> {
-    int items[4];
+struct Buffer {
+    T items[Capacity];
 };
 template<typename T>
 struct Outer; 

@@ -5,14 +5,8 @@ struct VBase {
     virtual ~VBase();
 };
 template<typename T>
-struct Box; 
-template<>
-struct Box<long> {
-    long value;
-}; 
-template<>
-struct Box<int> {
-    int value;
+struct Box {
+    T value;
 };
 enum class Kind {
     First,

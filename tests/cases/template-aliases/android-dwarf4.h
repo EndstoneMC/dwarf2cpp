@@ -1,16 +1,6 @@
 template<typename T>
-struct Box; 
-template<>
-struct Box<int> {
-    int value;
-}; 
-template<>
-struct Box<float> {
-    float value;
-}; 
-template<>
-struct Box<int *> {
-    int * value;
+struct Box {
+    T value;
 };
 template<typename T>
 using Boxed<int> = Box<int>; 

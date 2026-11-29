@@ -1,3 +1,6 @@
+{%- if obj.definition -%}
+{{ obj.definition }}
+{%- else -%}
 template<
 {%- for parameter in obj.parameters -%}
   {%- if parameter.kind == "type" -%}
@@ -18,4 +21,5 @@ template<
 {% with obj = obj.declaration -%}
   {%- include "{}.jinja".format(obj.kind) with context -%}
 {%- endwith -%}
+{%- endif -%}
 {%- endif -%}

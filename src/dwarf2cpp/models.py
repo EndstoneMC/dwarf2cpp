@@ -265,8 +265,10 @@ class TemplateParameter:
 @dataclass
 class Template(Object):
     kind: ClassVar[str] = "template"
-    declaration: Struct | Attribute | None = None
+    declaration: Struct | Attribute | Function | TypeDef | None = None
     parameters: list[TemplateParameter] = field(default_factory=list)
+    definition: str | None = field(default=None, compare=False)
+    primary: "Template | None" = field(default=None, compare=False)
 
     def merge(self, other: Object) -> bool:
         if not isinstance(other, Template):

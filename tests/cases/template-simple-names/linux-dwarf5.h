@@ -1,24 +1,12 @@
 template<typename T>
-struct Box; 
-template<>
-struct Box<int> {
-    int value;
-}; 
-template<>
-struct Box<float> {
-    float value;
+struct Box {
+    T value;
 };
 Box<int> ints;
 Box<float> floats;
 template<typename T, int N>
-struct Array; 
-template<>
-struct Array<char, 4> {
-    char items[4];
-}; 
-template<>
-struct Array<Box<int>, 2> {
-    Box<int> items[2];
+struct Array {
+    T items[N];
 };
 Array<char, 4> chars;
 Array<Box<int>, 2> boxes;

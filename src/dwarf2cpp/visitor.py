@@ -12,6 +12,7 @@ from typing import Any, Callable, Generator
 
 from tqdm import tqdm
 
+from . import generalize
 from ._dwarf import (
     AccessAttribute,
     DWARFContext,
@@ -301,6 +302,8 @@ class Visitor:
                         template.declaration.parameters = fold_pack_parameters(
                             template.declaration.parameters, template.parameters
                         )
+
+        generalize.apply(self.context, self._get)
 
         # merge file with others that have the same relative path
         for path, file in self._files.items():
@@ -928,16 +931,18 @@ class Visitor:
         templates = self._templates[key][lineno]
 
         # make a copy for template declaration
-        template = copy.copy(template)
-        template.parameters = [p.to_declaration() for p in template.parameters]
+        primary = copy.copy(template)
+        primary.parameters = [p.to_declaration() for p in template.parameters]
 
         # try to merge with existing templates
         for t in templates:
-            if t.merge(template):
+            if t.merge(primary):
+                template.primary = t
                 return None
 
-        templates.append(template)
-        return template
+        templates.append(primary)
+        template.primary = primary
+        return primary
 
     def _handle_attribute(self, die: DWARFDie) -> None:
         if not die.decl_file or not die.decl_line or not die.short_name:

@@ -6,14 +6,8 @@ struct Big<(__int128)1267650600228229401496703205376> {
 };
 Big<(__int128)1267650600228229401496703205376> big;
 template<typename T>
-struct Box; 
-template<>
-struct Box<int> {
-    int value;
-}; 
-template<>
-struct Box<float> {
-    float value;
+struct Box {
+    T value;
 };
 template<template<typename...> class... Ts>
 struct Pack; 

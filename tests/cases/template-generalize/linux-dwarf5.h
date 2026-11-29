@@ -1,70 +1,32 @@
 template<typename T>
-class Holder; 
-template<>
-class Holder<int> : public Base {
+class Holder : public Base {
 public:
     virtual void reset() = 0;
-
 private:
-    int value_;
-    int * next_;
+    T value_;
+    T * next_;
     static const int capacity = 4;
-
 public:
     Holder();
     virtual ~Holder();
-    int get() const;
-    void set(const int & value);
+    T get() const;
+    void set(const T & value);
     static int count();
 };
-template<typename T>
-class Holder; 
-template<>
-class Holder<double> : public Base {
-public:
-    virtual void reset() = 0;
-
-private:
-    double value_;
-    double * next_;
-    static const int capacity = 4;
-
-public:
-    Holder();
-    virtual ~Holder();
-    double get() const;
-    void set(const double & value);
-    static int count();
-};
+template class Holder<int>;
+template class Holder<double>;
 template<typename K, typename V>
-struct Pair; 
-template<>
-struct Pair<int, float> {
-    int key;
-    float value;
+struct Pair {
+    K key;
+    V value;
     struct Node {
-        Pair<int, float> * owner;
+        Pair * owner;
     };
-    Pair<int, float>::Node node;
-}; 
-template<>
-struct Pair<char, long> {
-    char key;
-    long value;
-    struct Node {
-        Pair<char, long> * owner;
-    };
-    Pair<char, long>::Node node;
+    Node node;
 };
-template<typename K, typename V>
-struct Pair; 
-template<>
-struct Pair<int, int> {
-    int both[2];
-}; 
-template<>
-struct Pair<char, char> {
-    char both[2];
+template<typename K>
+struct Pair<K, K> {
+    K both[2];
 };
 Pair<int, float> a;
 Pair<char, long> b;
