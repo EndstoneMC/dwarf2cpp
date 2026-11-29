@@ -63,6 +63,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Printed a member function that is only declared and called once, under its own access, instead of twice
 - Printed `inline` on functions with external linkage that are defined in a header
 - Qualified a template alias with its namespace or class, as in `ns::Ref<int>`
+- Kept function template specializations past the eighth and record members past the fifth on one source line, such as `int a, b, c, d, e, f, g;`
 
 ## [0.1.0] - 2026-05-16
 

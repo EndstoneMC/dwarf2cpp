@@ -1225,13 +1225,9 @@ class Visitor:
         if any(existing is obj for existing in lines):
             return
 
-        if len(lines) < 8:
-            lines.append(obj)
+        if len(lines) >= 8 and any(existing.merge(obj) for existing in lines):
             return
-
-        for existing in lines:
-            if existing.merge(obj):
-                return
+        lines.append(obj)
 
     def _register_template(self, key: str | int, lineno: int, template: Template) -> Template | None:
         if not template.declaration:
@@ -1410,10 +1406,6 @@ class Visitor:
                     continue
 
                 lines = struct.members[child.decl_line]
-                if len(lines) > 4:
-                    # too many items on a single line (template instantiations?)
-                    continue
-
                 if child.tag == "DW_TAG_subprogram" and (linkage_name := child.find("DW_AT_linkage_name")):
                     if linkage_name.as_string() in linkage_names:
                         continue
