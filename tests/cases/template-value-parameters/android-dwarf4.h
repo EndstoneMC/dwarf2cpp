@@ -38,3 +38,24 @@ int scaled<4>;
 template<>
 int scaled<5>;
 int use();
+template<typename... Ns>
+struct Ints; 
+template<>
+struct Ints<> {
+    int x;
+}; 
+template<int... Ns>
+struct Ints; 
+template<>
+struct Ints<1, 2, 3> {
+    int x;
+};
+Ints<> no_ints;
+Ints<1, 2, 3> ints;
+template<typename... Ts>
+struct Templates; 
+template<>
+struct Templates<> {
+    int x;
+};
+Templates<> no_templates;

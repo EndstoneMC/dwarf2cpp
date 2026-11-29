@@ -35,3 +35,18 @@ int use()
 {
     return scaled<4> + scaled<5>;
 }
+
+template <int... Ns>
+struct Ints {
+    int x;
+};
+
+Ints<> no_ints;
+Ints<1, 2, 3> ints;
+
+template <template <typename> class... Ts>
+struct Templates {
+    int x;
+};
+
+Templates<> no_templates;
