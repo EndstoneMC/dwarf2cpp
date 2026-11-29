@@ -12,4 +12,4 @@ struct Counter {
 };
 void Counter::reset();
 void Counter::bump();
-int use(Counter & counter, int x);
+int use(Counter &counter, int x);

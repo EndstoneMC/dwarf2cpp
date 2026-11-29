@@ -8,25 +8,25 @@ struct S {
 struct Declarators {
     void (*fp)(int, ...);
     int (*pa)[3];
-    void (* afp[4])(int);
+    void (*afp[4])(int);
     int (*(*ffp)(int))(char);
-    int S::* dm;
+    int S::*dm;
     void (S::*mf)(int);
     void (S::*cmf)() const;
     void (S::*rmf)() &&;
     void (S::*vmf)() volatile;
-    void (S::* amf[2])(int);
+    void (S::*amf[2])(int);
     const int *volatile pcv;
     int *__restrict rp;
     _Atomic(int) at;
-    _Atomic(int) * ap;
+    _Atomic(int) *ap;
     int *__restrict arp[2];
     int *__restrict const crp;
     int *__restrict volatile vrp;
     int (*__restrict const cpa)[3];
     int *__restrict const carp[2];
     _Atomic(int *) atp;
-    const char *const * ppc;
+    const char *const *ppc;
     int arr2[2][3];
     float vec[4];
     std::nullptr_t np;
@@ -37,5 +37,5 @@ struct Declarators {
 };
 S s;
 Declarators declarators;
-void use(int (& ra)[3], void (& fr)(int), int *const cp, const int * carr, void (S::*const cmfp)(int), int (&& rr)[2]);
+void use(int (&ra)[3], void (&fr)(int), int *const cp, const int *carr, void (S::*const cmfp)(int), int (&&rr)[2]);
 void use2(unsigned char *__restrict const dest, const unsigned char *__restrict src, const _Atomic(int) cat);

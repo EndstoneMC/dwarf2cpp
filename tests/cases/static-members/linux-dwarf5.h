@@ -14,7 +14,7 @@ struct Config {
     static const int table[2];
     static const Point origin;
     static inline int counter = 6;
-    static const char * name;
+    static const char *name;
     static int defined_out_of_line;
     static int declared_only;
     int instance;

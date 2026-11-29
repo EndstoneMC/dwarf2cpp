@@ -8,7 +8,7 @@ template<typename C, typename Traits = char_traits<char>, typename Alloc = alloc
 struct basic_string; 
 template<>
 struct basic_string<char, char_traits<char>, allocator<char> > {
-    char * data;
+    char *data;
 };
 template<typename T, typename Alloc = allocator<T>>
 struct vector {
@@ -85,7 +85,7 @@ struct Holder {
     Bedrock::Result<int> result;
     lib::Buffer<char> buffer;
     lib::Outer<int>::Inner<float> inner;
-    std::vector<Explicit, std::allocator<Explicit> > * declared_only;
+    std::vector<Explicit, std::allocator<Explicit> > *declared_only;
 };
 Holder holder;
 glm::Bounds bounds;

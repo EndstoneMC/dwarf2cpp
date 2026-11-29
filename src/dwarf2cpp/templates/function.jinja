@@ -3,8 +3,7 @@
 {{- "virtual " if obj.virtuality -}}
 {{- "explicit " if obj.is_explicit -}}
 {{- "static " if obj.is_static -}}
-{{- obj.returns ~ " " if obj.returns -}}
-{{ obj.name }}(
+{{- obj.returns | insert_name(obj.name) if obj.returns else obj.name }}(
 {%- for parameter in obj.parameters -%}
   {%- if parameter.name != "this" -%}
     {%- if parameter.kind.value == "positional" -%}

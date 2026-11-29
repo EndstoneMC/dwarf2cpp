@@ -28,9 +28,9 @@ Box<int> boxed<int>;
 template<>
 Box<float> boxed<float>;
 template<typename T>
-Box<int> * boxed_ptr; 
+Box<int> *boxed_ptr; 
 template<>
-Box<int> * boxed_ptr<int>;
-Box<int> * use_boxed();
-Box<float> * use_boxed_float();
-Box<int> * use_boxed_ptr();
+Box<int> *boxed_ptr<int>;
+Box<int> *use_boxed();
+Box<float> *use_boxed_float();
+Box<int> *use_boxed_ptr();

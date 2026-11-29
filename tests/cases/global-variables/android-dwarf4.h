@@ -5,11 +5,11 @@ const double pi = 3.14159;
 int hidden;
 int inline_var;
 int array[3];
-const char * name;
+const char *name;
 const char *const fixed_name;
 double ratio;
 int c_var;
-int * pointer;
+int *pointer;
 namespace config {
 int level;
 const int max_level;

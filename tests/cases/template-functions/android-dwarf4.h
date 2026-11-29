@@ -33,10 +33,10 @@ struct Converter {
     operator int<int>() const;
 };
 template<typename T>
-void store(const int & value, int * out); 
+void store(const int &value, int *out); 
 template<>
-void store<int>(const int & value, int * out);
+void store<int>(const int &value, int *out);
 template<typename... A>
-int forward_all(const int & args, const char & args); 
+int forward_all(const int &args, const char &args); 
 template<>
-int forward_all<int, char>(const int & args, const char & args);
+int forward_all<int, char>(const int &args, const char &args);

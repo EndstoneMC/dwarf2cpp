@@ -9,24 +9,24 @@ struct Item {
 };
 struct Holder {
     Item item;
-    Item * next;
+    Item *next;
     other::Foreign foreign;
     Item get() const;
-    void set(const Item & value);
+    void set(const Item &value);
 };
 Item Holder::get() const;
-void Holder::set(const Item & value);
+void Holder::set(const Item &value);
 Item make(int id);
 Item global_item;
-Item * global_pointer;
+Item *global_pointer;
 other::Foreign global_foreign;
 namespace inner {
 struct Deep {
     ns::Item item;
-    ns::Item * pointer;
+    ns::Item *pointer;
 };
 Deep deep;
-ns::Item convert(const Deep & value);
+ns::Item convert(const Deep &value);
 } // namespace inner
 } // namespace ns
 ns::Item outside;

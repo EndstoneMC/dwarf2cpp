@@ -5,19 +5,12 @@ from .models import Object
 
 @functools.cache
 def do_insert_name(tp: str | tuple[str, str], name: str):
-    if isinstance(tp, tuple):
-        if not name:
-            return "".join(tp)
-
-        if tp[0].endswith("*") and tp[1].startswith(")"):  # do not add space if pointer to (member) function
-            return f"{tp[0]}{name}{tp[1]}"
-
-        return f"{tp[0]} {name}{tp[1]}"
-
+    before, after = tp if isinstance(tp, tuple) else (tp, "")
     if not name:
-        return tp
+        return before + after
 
-    return f"{tp} {name}"
+    space = "" if before.endswith(("*", "&")) else " "
+    return f"{before}{space}{name}{after}"
 
 
 def do_access_runs(members: list[Object]) -> list[tuple[str, list[Object]]]:
