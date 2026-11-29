@@ -70,6 +70,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Printed `_Complex` types with their element type, such as `_Complex double`, instead of as `complex`
 - Declared the classes, unions and enums that no unit defines before their first use in each file, and printed a class known only from its declaration with the members its call sites name
 - Printed `[[no_unique_address]]` on members that share storage with another member, which printed records larger than in the binary
+- Printed a type that is a lambda's closure as Clang spells it, such as `(lambda at main.cpp:4:12)`, instead of as `class`
 
 ## [0.1.0] - 2026-05-16
 

@@ -7,7 +7,7 @@ static auto no_result = [](int a, int b) {};
 auto made = [/* int */ x, /* int & */ &y](int z) -> int {};
 struct Widget {
     int value;
-    class copier();
+    (lambda at case.cpp:20) copier();
 };
 Widget widget;
 auto widget_getter = [this]() -> int {};

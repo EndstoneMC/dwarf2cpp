@@ -1,7 +1,7 @@
 int sink(int);
 struct Owner {
     static inline auto member = [](int x) -> int {};
-    static const Owner::class constant; /* [](int x) -> int {} */;
+    static const Owner::(lambda at case.cpp:7) constant; /* [](int x) -> int {} */;
     inline auto copy = [](int x) -> int {};
     int after;
 };

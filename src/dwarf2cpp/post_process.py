@@ -1,7 +1,7 @@
 import re
 from itertools import pairwise
 
-from ._dwarf import DWARFDie, DWARFTypePrinter
+from ._dwarf import DWARFDie, DWARFTypePrinter, DWARFUnit
 
 CLASS_TAGS = {"DW_TAG_structure_type", "DW_TAG_class_type", "DW_TAG_union_type"}
 PACK_TAG = "DW_TAG_GNU_template_parameter_pack"
@@ -15,6 +15,16 @@ ALIAS_TAGS = {"DW_TAG_typedef", "DW_TAG_template_alias"}
 DW_CC_PASS_BY_VALUE = 0x05
 QUALIFIED_TAGS = CLASS_TAGS | ALIAS_TAGS | {"DW_TAG_enumeration_type", "DW_TAG_namespace"}
 SCOPE_TAGS = CLASS_TAGS | {"DW_TAG_namespace"}
+UNNAMED_TAGS = CLASS_TAGS | {"DW_TAG_enumeration_type"}
+MODIFIER_TAGS = {
+    "DW_TAG_const_type",
+    "DW_TAG_volatile_type",
+    "DW_TAG_pointer_type",
+    "DW_TAG_reference_type",
+    "DW_TAG_rvalue_reference_type",
+}
+TEMPLATE_OWNER_TAGS = SCOPE_TAGS | {"DW_TAG_subprogram", "DW_TAG_lexical_block", "DW_TAG_template_alias", PACK_TAG}
+MARK = "\x01"
 
 OPERATORS_WITH_ANGLES = [
     f"operator{symbol}" for symbol in ["<=>", "<<=", ">>=", "->*", "<<", ">>", "<=", ">=", "->", "<", ">"]
@@ -176,6 +186,50 @@ def spelled_argument(parameter: DWARFDie) -> str | None:
         return None
     offsets = [p.offset for p in expand_packs([c for c in owner.children if c.tag in PARAMETER_TAGS])]
     return arguments[offsets.index(parameter.offset)] or None
+
+
+def unnamed_type(die: DWARFDie | None) -> DWARFDie | None:
+    """The unnamed class, union or enum that die is, or reaches through cv-qualifiers, pointers and references."""
+    while die is not None:
+        die = die.resolve_type_unit_reference()
+        if die is None or die.tag not in MODIFIER_TAGS:
+            break
+        die = value.as_referenced_die() if (value := die.find("DW_AT_type")) else None
+    if die is None or die.tag not in UNNAMED_TAGS or die.short_name is not None:
+        return None
+    return die
+
+
+def spelled_unnamed(parameter: DWARFDie) -> tuple[DWARFDie, str] | None:
+    """The unnamed type a template type parameter's argument names, and the name Clang spells for it there."""
+    value = parameter.find("DW_AT_type")
+    ty = value.as_referenced_die() if value else None
+    if (unnamed := unnamed_type(ty)) is None or (spelled := spelled_argument(parameter)) is None:
+        return None
+
+    printer = DWARFTypePrinter(name_unnamed=lambda die: MARK)
+    printer.append_qualified_name(ty)
+    before, mark, after = str(printer).strip().partition(MARK)
+    if not mark or MARK in after or len(spelled) <= len(before) + len(after):
+        return None
+    if not spelled.startswith(before) or not spelled.endswith(after):
+        return None
+    return unnamed, spelled[len(before) : len(spelled) - len(after)]
+
+
+def unnamed_spellings(unit: DWARFUnit) -> dict[tuple[bool, int], str]:
+    """The name Clang spells for each unnamed type that a template argument in unit names."""
+    spellings = {}
+    pending = [unit.unit_die]
+    while pending:
+        for child in pending.pop().children:
+            if child.tag == "DW_TAG_template_type_parameter":
+                if found := spelled_unnamed(child):
+                    die, name = found
+                    spellings.setdefault((die.unit.is_type_unit, die.offset), name)
+            elif child.tag in TEMPLATE_OWNER_TAGS:
+                pending.append(child)
+    return spellings
 
 
 def closing(text: str, start: int) -> int | None:

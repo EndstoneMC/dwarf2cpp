@@ -8,6 +8,7 @@ import typing
 from collections import defaultdict
 from decimal import Decimal, localcontext
 from fractions import Fraction
+from functools import partial
 from typing import Any, Callable, Generator
 
 from tqdm import tqdm
@@ -55,6 +56,7 @@ from .post_process import (
     specialization_name,
     spelled_argument,
     template_name,
+    unnamed_spellings,
     unqualified_name,
 )
 
@@ -584,6 +586,8 @@ class Visitor:
         self._functions: dict[str | tuple[int, str], list[Function]] = defaultdict(list)
         self._templates: dict[str | int, dict[int, list[Template]]] = defaultdict(lambda: defaultdict(list))
         self._types = {}
+        self._unnamed: dict[tuple[bool, int], str] = {}
+        self._indexed_units: set[tuple[bool, int]] = set()
         self._layouts = {}
         self._empty = {}
         self._defined: set[str] = set()
@@ -1734,6 +1738,7 @@ class Visitor:
             logger.warning(f"Skipped unhandled child tag {child.tag} in {parent.tag}, first at DIE {child.offset:#x}")
 
     def _resolve_type(self, die: DWARFDie, split=False) -> str | tuple[str, str]:
+        unit = die.unit
         die = die.resolve_type_unit_reference()
 
         key = (die.unit.is_type_unit, die.offset, split)
@@ -1741,7 +1746,8 @@ class Visitor:
             return self._types[key]
 
         self.type_names.record(die)
-        printer = DWARFTypePrinter()
+        name_unnamed = partial(self._name_unnamed, unit)
+        printer = DWARFTypePrinter(name_unnamed=name_unnamed)
         if not split:
             printer.append_qualified_name(die)
             ty = str(printer).strip()
@@ -1750,9 +1756,29 @@ class Visitor:
             inner = printer.append_qualified_name_before(die)
             before = str(printer).strip()
 
-            printer = DWARFTypePrinter()
+            printer = DWARFTypePrinter(name_unnamed=name_unnamed)
             printer.append_unqualified_name_after(die, inner)
             after = str(printer).strip()
             self._types[key] = (before, after)
 
         return self._types[key]
+
+    def _name_unnamed(self, unit: DWARFUnit, die: DWARFDie) -> str | None:
+        """The name Clang spells for an unnamed type that a type in unit mentions.
+
+        A template argument in unit spells it in full. Without one, a closure is named after its line alone, since
+        DWARF records no column for a type.
+        """
+        key = (die.unit.is_type_unit, die.offset)
+        if key not in self._unnamed and (unit.is_type_unit, unit.offset) not in self._indexed_units:
+            self._indexed_units.add((unit.is_type_unit, unit.offset))
+            for unnamed, name in unnamed_spellings(unit).items():
+                self._unnamed.setdefault(unnamed, name)
+        if key in self._unnamed:
+            return self._unnamed[key]
+
+        if is_closure(die) and (path := self._decl_file(die)) and die.decl_line:
+            if is_under(path, self._base_dir):
+                path = posixpath.relpath(path, self._base_dir)
+            return f"(lambda at {path}:{die.decl_line})"
+        return None
