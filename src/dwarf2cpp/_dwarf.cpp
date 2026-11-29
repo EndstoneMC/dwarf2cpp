@@ -10,6 +10,7 @@
 #include <nanobind/nanobind.h>
 #include <nanobind/operators.h>
 #include <nanobind/stl/optional.h>
+#include <nanobind/stl/pair.h>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
 
@@ -177,19 +178,168 @@ private:
     const std::vector<std::string> &names_;
 };
 
+class DeclaratorBuffer : public itanium::OutputBuffer {
+public:
+    DeclaratorBuffer() = default;
+    ~DeclaratorBuffer() override { std::free(getBuffer()); }
+
+    std::string str() const { return std::string(std::string_view(*this)); }
+
+    void printLeft(const itanium::Node &node) override {
+        switch (node.getKind()) {
+            case itanium::Node::KQualType:
+                printQualTypeLeft(static_cast<const itanium::QualType &>(node));
+                return;
+            case itanium::Node::KPointerType: {
+                const itanium::Node *pointee
+                    = static_cast<const itanium::PointerType &>(node).getPointee();
+                if (pointee->getKind() != itanium::Node::KObjCProtoName) {
+                    printPointerLikeLeft(*pointee, "*");
+                    return;
+                }
+                break;
+            }
+            case itanium::Node::KReferenceType:
+                printReferenceLeft(static_cast<const itanium::ReferenceType &>(node));
+                return;
+            default:
+                break;
+        }
+        OutputBuffer::printLeft(node);
+    }
+
+    void printRight(const itanium::Node &node) override {
+        if (node.getKind() != itanium::Node::KArrayType) {
+            OutputBuffer::printRight(node);
+            return;
+        }
+        static_cast<const itanium::ArrayType &>(node).match(
+            [this](const itanium::Node *base, itanium::Node *dimension) {
+                *this += "[";
+                if (dimension != nullptr) {
+                    dimension->print(*this);
+                }
+                *this += "]";
+                printRight(*base);
+            });
+    }
+
+private:
+    bool needsSpace() const {
+        return getCurrentPosition() != 0
+               && std::string_view(" *&(").find(back()) == std::string_view::npos;
+    }
+
+    void printQualTypeLeft(const itanium::QualType &node) {
+        const itanium::Node *base = node.getChild();
+        while (base->getKind() == itanium::Node::KArrayType) {
+            static_cast<const itanium::ArrayType *>(base)->match(
+                [&base](const itanium::Node *element, itanium::Node *) { base = element; });
+        }
+        bool leading = base->getKind() != itanium::Node::KPointerType
+                       && base->getKind() != itanium::Node::KPointerToMemberType;
+        if (!leading) {
+            printLeft(*node.getChild());
+        }
+        for (auto [qualifier, word] : {std::pair{itanium::QualConst, "const"},
+                                       std::pair{itanium::QualVolatile, "volatile"},
+                                       std::pair{itanium::QualRestrict, "__restrict"}}) {
+            if ((node.getQuals() & qualifier) == 0) {
+                continue;
+            }
+            if (leading) {
+                *this += word;
+                *this += " ";
+            } else {
+                if (needsSpace()) {
+                    *this += " ";
+                }
+                *this += word;
+            }
+        }
+        if (leading) {
+            printLeft(*node.getChild());
+        }
+    }
+
+    void printPointerLikeLeft(const itanium::Node &pointee, std::string_view symbol) {
+        printLeft(pointee);
+        if (needsSpace()) {
+            *this += " ";
+        }
+        if (pointee.hasArray(*this) || pointee.hasFunction(*this)) {
+            *this += "(";
+        }
+        *this += symbol;
+    }
+
+    void printReferenceLeft(const itanium::ReferenceType &node) {
+        if (std::find(printing_.begin(), printing_.end(), &node) != printing_.end()) {
+            return;
+        }
+        printing_.push_back(&node);
+        auto [kind, pointee] = collapse(node);
+        if (pointee != nullptr) {
+            printPointerLikeLeft(*pointee, kind == itanium::ReferenceKind::LValue ? "&" : "&&");
+        }
+        printing_.pop_back();
+    }
+
+    std::pair<itanium::ReferenceKind, const itanium::Node *>
+    collapse(const itanium::ReferenceType &node) {
+        std::pair<itanium::ReferenceKind, const itanium::Node *> result;
+        node.match([&result](const itanium::Node *pointee, itanium::ReferenceKind kind) {
+            result = {kind, pointee};
+        });
+        std::vector<const itanium::Node *> chain;
+        while (true) {
+            const itanium::Node *syntax = result.second->getSyntaxNode(*this);
+            if (syntax->getKind() != itanium::Node::KReferenceType) {
+                break;
+            }
+            static_cast<const itanium::ReferenceType *>(syntax)->match(
+                [&result](const itanium::Node *pointee, itanium::ReferenceKind kind) {
+                    result = {std::min(result.first, kind), pointee};
+                });
+            chain.push_back(result.second);
+            if (chain.size() > 1 && result.second == chain[(chain.size() - 1) / 2]) {
+                result.second = nullptr;
+                break;
+            }
+        }
+        return result;
+    }
+
+    std::vector<const itanium::Node *> printing_;
+};
+
+using SplitType = std::pair<std::string, std::string>;
+
+struct PatternParameter {
+    SplitType type;
+    bool is_pack = false;
+    bool is_explicit_object = false;
+};
+
 struct FunctionPattern {
     std::string base_name;
-    std::optional<std::string> return_type;
-    std::vector<std::string> parameters;
+    std::optional<SplitType> return_type;
+    std::vector<PatternParameter> parameters;
     std::string qualifiers;
 };
 
 std::string PrintNode(const itanium::Node *node) {
-    itanium::OutputBuffer buffer;
+    DeclaratorBuffer buffer;
     node->print(buffer);
-    std::string result(std::string_view(buffer.getBuffer(), buffer.getCurrentPosition()));
-    std::free(buffer.getBuffer());
-    return result;
+    return buffer.str();
+}
+
+SplitType SplitNode(const itanium::Node *node) {
+    DeclaratorBuffer before;
+    before.printLeft(*node);
+    DeclaratorBuffer after;
+    after.printRight(*node);
+    return {before.str(), after.str()};
 }
 
 const itanium::Node *UnqualifiedName(const itanium::Node *name) {
@@ -227,10 +377,21 @@ std::optional<FunctionPattern> DemangleFunctionPattern(const std::string &mangle
     FunctionPattern pattern;
     pattern.base_name = PrintNode(UnqualifiedName(encoding->getName()));
     if (encoding->getReturnType() != nullptr) {
-        pattern.return_type = PrintNode(encoding->getReturnType());
+        pattern.return_type = SplitNode(encoding->getReturnType());
     }
     for (const itanium::Node *param : encoding->getParams()) {
-        pattern.parameters.push_back(PrintNode(param));
+        PatternParameter parameter;
+        if (param->getKind() == itanium::Node::KExplicitObjectParameter) {
+            static_cast<const itanium::ExplicitObjectParameter *>(param)->match(
+                [&param](const itanium::Node *base) { param = base; });
+            parameter.is_explicit_object = true;
+        }
+        if (param->getKind() == itanium::Node::KParameterPackExpansion) {
+            param = static_cast<const itanium::ParameterPackExpansion *>(param)->getChild();
+            parameter.is_pack = true;
+        }
+        parameter.type = SplitNode(param);
+        pattern.parameters.push_back(std::move(parameter));
     }
     if (encoding->getCVQuals() & itanium::QualConst) {
         pattern.qualifiers += " const";
@@ -470,6 +631,14 @@ Returns:
         .def("append_scopes", &PyDWARFTypePrinter::appendScopes)
         .def("__str__", &PyDWARFTypePrinter::string);
 
+    nb::class_<PatternParameter>(
+        m,
+        "PatternParameter",
+        "A parameter of a FunctionPattern, with its type split before and after the name.")
+        .def_ro("type", &PatternParameter::type)
+        .def_ro("is_pack", &PatternParameter::is_pack)
+        .def_ro("is_explicit_object", &PatternParameter::is_explicit_object);
+
     nb::class_<FunctionPattern>(
         m,
         "FunctionPattern",
@@ -487,6 +656,8 @@ Returns:
 
 Each template parameter reference prints as the name at its index in
 template_parameter_names, or as its mangling when the list is too short.
+Types print as DWARFTypePrinter spells them, split into the text before and
+after the declarator name.
 
 Returns:
     The pattern, or None if the name does not demangle to a function.)doc");

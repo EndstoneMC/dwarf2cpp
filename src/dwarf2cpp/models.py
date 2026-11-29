@@ -313,29 +313,26 @@ class Template(Object):
 def apply_pattern(function: Function, pattern: FunctionPattern) -> None:
     """Give a function template's primary declaration the signature its linkage name mangles.
 
-    A pattern parameter ending in `...` stands for the run of parameters its pack expanded to. A type the
-    demangler spells as a function or an array keeps the specialization's declarator.
+    A pack parameter stands for the run of parameters its pack expanded to, and takes its ellipsis before
+    the name, as clang/lib/AST/DeclPrinter.cpp printDeclType writes a pack expansion declaration.
     """
     parameters = [p for p in function.parameters if p.kind == ParameterKind.POSITIONAL]
     variadic = [p for p in function.parameters if p.kind == ParameterKind.VARIADIC]
-    types = [t for t in pattern.parameters if t != "..."]
-    if function.explicit_object and types:
-        types[0] = types[0].removeprefix("this ")
-    packs = [i for i, t in enumerate(types) if t.endswith("...")]
-    if len(packs) > 1 or len(types) - len(packs) > len(parameters) or (not packs and len(types) != len(parameters)):
+    declared = [p for p in pattern.parameters if p.type != ("...", "")]
+    packs = sum(p.is_pack for p in declared)
+    if packs > 1 or len(declared) - packs > len(parameters) or (not packs and len(declared) != len(parameters)):
         return
 
     result, position = [], 0
-    for index, text in enumerate(types):
-        size = len(parameters) - len(types) + 1 if index in packs else 1
+    for parameter in declared:
+        size = len(parameters) - len(declared) + 1 if parameter.is_pack else 1
         run = parameters[position : position + size]
         position += size
-        if "(" in text or "[" in text:
-            result += run
-        else:
-            result.append(Parameter(name=run[0].name if run else None, type=text, kind=ParameterKind.POSITIONAL))
+        name = run[0].name if run else None
+        if parameter.is_pack:
+            name = f"...{name or ''}"
+        result.append(Parameter(name=name, type=parameter.type, kind=ParameterKind.POSITIONAL))
     function.parameters = result + variadic
 
-    returns = pattern.return_type
-    if returns is not None and function.returns is not None and "(" not in returns and "[" not in returns:
-        function.returns = returns
+    if pattern.return_type is not None and function.returns is not None and not pattern.return_type[1]:
+        function.returns = pattern.return_type[0]

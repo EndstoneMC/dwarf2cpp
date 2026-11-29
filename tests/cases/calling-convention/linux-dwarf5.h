@@ -39,7 +39,7 @@ struct Box<int> {
     int value;
     Box(int value);
     template<typename U>
-    Box(Box<int>&other); 
+    Box(Box<int> &other); 
     template<>
     Box<int>(Box<int> &other);
 };
