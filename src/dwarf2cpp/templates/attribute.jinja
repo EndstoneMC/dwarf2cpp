@@ -20,5 +20,6 @@
   {%- endwith -%}
   {{ " " ~ obj.name }}
 {%- endif -%}
+{{- " __attribute__((aligned({})))".format(obj.aligned) if obj.aligned -}}
 {{- " : {}".format(obj.bit_size) if obj.bit_size is not none -}}
 {{- " = {}".format(obj.default_value) if obj.default_value is not none -}}

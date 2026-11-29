@@ -274,7 +274,7 @@ def align_to(value: int, alignment: int) -> int:
 
 
 def record_layout(
-    record: DWARFDie, alignment: Callable[[DWARFDie], int | None], pointer_size: int
+    record: DWARFDie, member_alignment: Callable[[DWARFDie], int | None], pointer_size: int
 ) -> tuple[int | None, bool]:
     if (size := record.find("DW_AT_byte_size")) is None:
         return None, False
@@ -298,7 +298,7 @@ def record_layout(
 
         required = child.find("DW_AT_alignment")
         required = required.as_unsigned_constant() if required is not None else None
-        field_alignment = required or alignment(ty) or 1
+        field_alignment = member_alignment(child) or 1
         natural = max(natural, field_alignment)
         if child.find("DW_AT_virtuality") is not None:
             continue
@@ -1500,7 +1500,17 @@ class Visitor:
                     variable.default_value = self._constant(attribute.value, ty)
 
                 case "DW_AT_alignment":
-                    variable.alignment = attribute.value.as_unsigned_constant()
+                    alignment = attribute.value.as_unsigned_constant()
+                    natural = self._alignment(ty)
+                    if natural is None or alignment >= natural:
+                        variable.alignment = alignment
+                    elif is_non_static_member(die) and (typedef := self._alignment_typedef(ty)) is not None:
+                        self.visit(typedef)
+                        if (definition := self._get(typedef)) is not None:
+                            definition.alignment = alignment
+                        variable.alignment = alignment
+                    else:
+                        variable.aligned = alignment
                 case "DW_AT_accessibility":
                     variable.access = AccessAttribute(attribute.value.as_unsigned_constant())
                 case "DW_AT_data_member_location":
@@ -1748,8 +1758,28 @@ class Visitor:
     def _record_layout(self, die: DWARFDie) -> tuple[int | None, bool]:
         key = (die.unit.is_type_unit, die.offset)
         if key not in self._layouts:
-            self._layouts[key] = record_layout(die, self._alignment, self.context.cu_addr_size)
+            self._layouts[key] = record_layout(die, self._member_alignment, self.context.cu_addr_size)
         return self._layouts[key]
+
+    def _member_alignment(self, member: DWARFDie) -> int | None:
+        ty = member.find("DW_AT_type").as_referenced_die()
+        natural = self._alignment(ty)
+        if (required := member.find("DW_AT_alignment")) is None:
+            return natural
+        required = required.as_unsigned_constant()
+        if natural is None or self._alignment_typedef(ty) is not None:
+            return required
+        return max(required, natural)
+
+    def _alignment_typedef(self, die: DWARFDie) -> DWARFDie | None:
+        if self.context.max_version >= 5:
+            return None
+        die = die.resolve_type_unit_reference()
+        while die.tag in {"DW_TAG_const_type", "DW_TAG_volatile_type", "DW_TAG_array_type"} and (
+            ty := die.find("DW_AT_type")
+        ):
+            die = ty.as_referenced_die().resolve_type_unit_reference()
+        return die if die.tag == "DW_TAG_typedef" else None
 
     def _is_empty(self, die: DWARFDie) -> bool:
         die = base_type(die).resolve_type_unit_reference()

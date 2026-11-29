@@ -1,4 +1,4 @@
-using loose_int = int;
+using loose_int __attribute__((aligned(1))) = int;
 using wide_int = int;
 struct Loose {
     char c;
@@ -10,7 +10,7 @@ struct Wide {
 };
 struct FieldAttribute {
     char c;
-    alignas(1) int i;
+    int i __attribute__((aligned(1)));
 };
 struct PackedLoose {
     char c;
@@ -20,9 +20,9 @@ struct LooseArray {
     char c;
     alignas(1) loose_int pair[2];
 };
-struct PackedFieldAttribute {
+struct __attribute__((packed)) PackedFieldAttribute {
     char c;
-    alignas(2) int i;
+    int i __attribute__((aligned(2)));
 };
 Loose loose;
 Wide wide;

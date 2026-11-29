@@ -59,6 +59,7 @@ class Attribute(Object):
     type: str | tuple[str, str] | None = None
     default_value: int | str | None = None
     alignment: int | None = None
+    aligned: int | None = None
     bit_size: int | None = None
     padding: list[str] = field(default_factory=list)
     no_unique_address: bool = False
@@ -79,6 +80,7 @@ class Attribute(Object):
             self.default_value = other.default_value
 
         self.alignment = self.alignment or other.alignment
+        self.aligned = self.aligned or other.aligned
         self.bit_size = self.bit_size or other.bit_size
         self.padding = self.padding or other.padding
         self.no_unique_address = self.no_unique_address or other.no_unique_address
