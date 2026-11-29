@@ -3,8 +3,8 @@ struct {
     int f(int a);
 };
 int local(int k);
-static class {
+static auto lambda = /* class {
 public:
     int operator()(int d) const;
-} lambda;
+} */;
 int use(int k);

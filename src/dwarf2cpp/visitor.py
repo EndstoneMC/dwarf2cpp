@@ -339,6 +339,15 @@ def is_thread_local(die: DWARFDie) -> bool:
     return len(expression) > operation and expression[operation] in {DW_OP_FORM_TLS_ADDRESS, DW_OP_GNU_PUSH_TLS_ADDRESS}
 
 
+def is_closure(die: DWARFDie) -> bool:
+    if die.tag != "DW_TAG_class_type" or die.short_name is not None:
+        return False
+    return any(
+        child.tag == "DW_TAG_subprogram" and (child.short_name or "").partition("<")[0] == "operator()"
+        for child in die.children
+    )
+
+
 def in_unnameable_scope(die: DWARFDie) -> bool:
     parent = die.parent
     while parent is not None:
@@ -1197,7 +1206,7 @@ class Visitor:
             self.visit(definition)
             struct: Class | Struct | Union = self._get(definition)
         else:
-            struct = ty(name=die.short_name)
+            struct = ty(name=die.short_name, is_closure=is_closure(die))
 
         access = AccessAttribute.PRIVATE if isinstance(struct, Class) else AccessAttribute.PUBLIC
 

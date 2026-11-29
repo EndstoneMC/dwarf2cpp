@@ -147,6 +147,7 @@ class Struct(Object):
     bases: list[tuple[str, AccessAttribute | None]] = field(default_factory=list)
     members: dict[int, list[Object]] = field(default_factory=lambda: defaultdict(list))
     alignment: int | None = None
+    is_closure: bool = False
 
     def merge(self, other: Object) -> bool:
         if not isinstance(other, Struct):

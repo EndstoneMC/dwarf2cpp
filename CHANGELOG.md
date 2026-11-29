@@ -52,6 +52,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Printed GNU vector types with `__attribute__((__vector_size__))` instead of as arrays
 - Printed `wchar_t`, `char8_t`, `char16_t` and `char32_t` template arguments, which were left empty
 - Printed `static` and `thread_local` on namespace-scope variables and `thread_local` on static data members
+- Printed a lambda's closure as a comment in its variable's initializer, as in `auto add = /* class { ... } */;`
 
 ## [0.1.0] - 2026-05-16
 
