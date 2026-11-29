@@ -1,20 +1,20 @@
 struct Defaulted {
     Defaulted(int value);
-    Defaulted(const Defaulted &);
-    Defaulted(Defaulted &&);
-    ~Defaulted();
+    Defaulted(const Defaulted &) = default;
+    Defaulted(Defaulted &&) = default;
+    ~Defaulted() = default;
     int value;
 };
 struct MoveOnly {
     MoveOnly(int value);
     MoveOnly(const MoveOnly &) = delete;
-    MoveOnly(MoveOnly &&);
+    MoveOnly(MoveOnly &&) = default;
     int value;
 };
 struct Handle {
     Handle(int *value);
-    Handle(Handle &&other);
-    ~Handle();
+    Handle(Handle &&other) = default;
+    ~Handle() = default;
     int *value;
 };
 struct Owner {
@@ -35,7 +35,7 @@ template<typename T>
 struct Box; 
 template<>
 struct Box<int> {
-    Box(const Box<int> &);
+    Box(const Box<int> &) = default;
     int value;
     Box(int value);
     template<typename U>

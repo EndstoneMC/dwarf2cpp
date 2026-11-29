@@ -508,6 +508,7 @@ class Visitor:
         self._skipped_attributes: set[tuple[str, str]] = set()
         self._skipped_tags: set[tuple[str, str]] = set()
         self._passed_by_value: set[str] = set()
+        self._defaulted: list[tuple[DWARFDie, Struct, list[str]]] = []
         self._files: dict[str, dict[int, list[Object]]] = defaultdict(lambda: defaultdict(list))
         self._base_dir = normalize_path(base_dir)
         self._line_table_dirs: dict[int, str] = {}
@@ -566,6 +567,9 @@ class Visitor:
                         apply_pattern(template.declaration, template.pattern)
 
         generalize.apply(self.context, self._get)
+        for record, obj, kinds in self._defaulted:
+            if obj.is_implicit:
+                self._passed_by_reference(record, kinds)
 
         # merge file with others that have the same relative path
         for path, file in self._files.items():
@@ -1385,7 +1389,7 @@ class Visitor:
         self._set(die, struct)
 
         padding = unnamed_bitfields(die, self.context.cu_addr_size)
-        user_provided = []
+        defaulted = []
         template_params = []
         linkage_names = set()
         for child in die.children:
@@ -1431,7 +1435,8 @@ class Visitor:
 
                 if passed_by_value and child.tag == "DW_TAG_subprogram" and not member.is_deleted:
                     if kind := special_member(child, die):
-                        user_provided.append(kind)
+                        member.is_defaulted = True
+                        defaulted.append(kind)
 
                 # If no accessibility attribute is present, private access is assumed for members of a
                 # class and public access is assumed for members of a structure, union, or interface
@@ -1490,8 +1495,8 @@ class Visitor:
         if struct.is_closure:
             self._rebuild_lambda(die, struct)
 
-        if user_provided:
-            self._passed_by_reference(die, user_provided)
+        if defaulted:
+            self._defaulted.append((die, struct, defaulted))
 
         if template_params:
             struct.name = unqualified_name(die)
@@ -1627,7 +1632,7 @@ class Visitor:
             *others, last = dict.fromkeys(kinds)
             listed = f"{', '.join(others)} and {last}" if others else last
             logger.warning(
-                f"{name} is passed by value, but the header declares a user-provided {listed}, "
+                f"{name} is passed by value, but its class template declares a user-provided {listed}, "
                 f"which passes it by reference, first at DIE {record.offset:#x}"
             )
 

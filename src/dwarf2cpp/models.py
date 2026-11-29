@@ -107,6 +107,7 @@ class Function(Object):
     noreturn: bool = False
     is_explicit: bool = False
     is_deleted: bool = False
+    is_defaulted: bool = False
     is_static: bool = False
     is_const: bool = False
     is_volatile: bool = False
@@ -133,6 +134,7 @@ class Function(Object):
         self.noreturn = self.noreturn or other.noreturn
         self.is_explicit = self.is_explicit or other.is_explicit
         self.is_deleted = self.is_deleted or other.is_deleted
+        self.is_defaulted = self.is_defaulted or other.is_defaulted
         self.is_static = self.is_static or other.is_static
         self.is_const = self.is_const or other.is_const
         self.is_volatile = self.is_volatile or other.is_volatile

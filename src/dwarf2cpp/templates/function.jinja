@@ -22,3 +22,4 @@
 {{- " " ~ obj.ref_qualifier if obj.ref_qualifier -}}
 {{- " = 0" if obj.virtuality and obj.virtuality.name == "PURE_VIRTUAL" -}}
 {{- " = delete" if obj.is_deleted -}}
+{{- " = default" if obj.is_defaulted -}}

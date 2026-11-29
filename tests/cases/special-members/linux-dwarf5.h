@@ -10,9 +10,9 @@ struct Movable {
 };
 struct Defaulted {
     Defaulted();
-    Defaulted(const Defaulted &);
+    Defaulted(const Defaulted &) = default;
     Defaulted &operator=(const Defaulted &);
-    ~Defaulted();
+    ~Defaulted() = default;
     int x;
 };
 struct Converting {
