@@ -88,7 +88,7 @@ int twice<2>();
 template<>
 int twice<3>();
 struct Wide {
-    int a; int b; int c; int d; int e; int f; int g; int h; int i; int j; int get() const; int get(int k) const; int get(long k) const; int set(int k); int set(long k); int take() &;
+    int a; int b; int c; int d; int e; int f; int g; int h; int i; int j; int get() const; int get(); int get(int k) const; int get(long k) const; int set(int k); int set(long k); int take() &; int take() &&;
     template<typename U>
     int pick(U u);
     template<>

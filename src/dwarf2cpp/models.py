@@ -127,6 +127,10 @@ class Function(Object):
         if self.name != other.name or self.returns != other.returns or len(self.parameters) != len(other.parameters):
             return False
 
+        qualifiers = (self.is_const, self.is_volatile, self.ref_qualifier)
+        if qualifiers != (other.is_const, other.is_volatile, other.ref_qualifier):
+            return False
+
         for p1, p2 in zip(self.parameters, other.parameters):
             if p1.type != p2.type or p1.kind != p2.kind:
                 return False
@@ -139,9 +143,6 @@ class Function(Object):
         self.is_deleted = self.is_deleted or other.is_deleted
         self.is_defaulted = self.is_defaulted or other.is_defaulted
         self.is_static = self.is_static or other.is_static
-        self.is_const = self.is_const or other.is_const
-        self.is_volatile = self.is_volatile or other.is_volatile
-        self.ref_qualifier = self.ref_qualifier or other.ref_qualifier
         self.explicit_object = self.explicit_object or other.explicit_object
         self.is_extern_c = self.is_extern_c or other.is_extern_c
         self.is_inline = self.is_inline or other.is_inline

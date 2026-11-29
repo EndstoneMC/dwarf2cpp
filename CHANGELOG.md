@@ -72,6 +72,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Printed `[[no_unique_address]]` on members that share storage with another member, which printed records larger than in the binary
 - Printed a lambda's closure type and an unnamed struct, union or enum as Clang spells them, such as `(lambda at main.cpp:4:12)` and `(unnamed enum at main.cpp:3)`, instead of as `class` and `enumeration`
 - Printed records declared under `#pragma pack` with `_Pragma("pack(push, N)")` instead of an `alignas(N)` that did not compile
+- Kept member function overloads that differ only in const, volatile or ref qualifiers when two units' copies of a class are merged
 
 ## [0.1.0] - 2026-05-16
 

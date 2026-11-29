@@ -27,6 +27,17 @@ def test_overloads_and_other_kinds_with_one_name_are_all_kept() -> None:
     assert merge_objects([by_int, record, by_float]) == [by_int, record, by_float]
 
 
+def test_overloads_on_cv_and_ref_qualifiers_are_all_kept() -> None:
+    plain = Function(name="get")
+    const = Function(name="get", is_const=True)
+    volatile = Function(name="get", is_volatile=True)
+    lvalue = Function(name="get", ref_qualifier="&")
+    rvalue = Function(name="get", ref_qualifier="&&")
+    overloads = [plain, const, volatile, lvalue, rvalue]
+    assert merge_objects(overloads) == overloads
+    assert not any(first.merge(second) for first in overloads for second in overloads if first is not second)
+
+
 def test_thousands_of_entities_on_one_line_keep_their_order() -> None:
     fields = [Attribute(name=f"f{i}", type="int") for i in range(5000)]
     copies = [Attribute(name=f"f{i}", type="int") for i in range(5000)]
