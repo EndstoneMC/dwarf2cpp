@@ -87,6 +87,21 @@ Typical use cases include:
 * Only works with binaries compiled with DWARF debug info. Stripped binaries will not work.
 * Only trivially tested. It may fail with certain binaries.
 
+### What DWARF does not record
+
+Clang leaves the following out of the debug info, so dwarf2cpp cannot print them:
+
+* Default arguments, `noexcept`, `constexpr` and `consteval`, `= default`, `final`, `friend` declarations and
+  attributes such as `[[nodiscard]]`.
+* Default member initializers, and the expressions behind enumerator values: only the values are recorded.
+* Templates that are never instantiated. Only the specializations the code uses appear.
+* Member typedefs that nothing uses.
+* The members of a class that no compile unit in the binary defines. DWARF holds only a declaration of such a
+  class.
+* In DWARF 4, Clang's default for Android, `= delete` and the alignment of a typedef. DWARF 5 records both.
+* `thread_local` on aarch64, the Android target. LLVM writes no location for a thread-local variable there, and
+  only its location marks a variable as thread-local.
+
 ## Acknowledgements
 
 This project makes use of the following open-source technologies:
