@@ -465,16 +465,30 @@ def is_forward_declaration(die: DWARFDie) -> bool:
     return die.tag in TYPE_TAGS and die.find("DW_AT_declaration") is not None and die.find("DW_AT_signature") is None
 
 
-def namespace_scope(die: DWARFDie) -> str | None:
-    """The qualified name of a namespace or unit, or None inside a class or function. Each unit has its own unnamed
-    namespace."""
+def scope_name(die: DWARFDie) -> str | None:
+    """The qualified name of a unit, namespace or class, or None inside a function or an unnamed class. Each unit has
+    its own unnamed namespace."""
     names = []
     while die.parent is not None:
-        if die.tag != "DW_TAG_namespace":
+        if die.tag == "DW_TAG_namespace":
+            names.append(die.short_name or f"(anonymous namespace {die.unit.offset:#x})")
+        elif die.tag in TYPE_TAGS and die.short_name:
+            names.append(unqualified_name(die))
+        else:
             return None
-        names.append(die.short_name or f"(anonymous namespace {die.unit.offset:#x})")
         die = die.parent
     return "::".join(reversed(names))
+
+
+def forward_declaration(die: DWARFDie, name: str) -> Struct | Enum:
+    if die.tag == "DW_TAG_enumeration_type":
+        declaration = Enum(name=name, is_class=True, base=ENUM_BASES.get(byte_size(die)))
+    else:
+        declaration = RECORD_KINDS[die.tag](name=name)
+    if "<" in name:
+        declaration.template = Template(name="")
+    declaration.is_declaration = True
+    return declaration
 
 
 def used_declarations(die: DWARFDie) -> list[DWARFDie]:
@@ -622,7 +636,8 @@ class Visitor:
         self._layouts = {}
         self._empty = {}
         self._defined: set[str] = set()
-        self._declared_classes: dict[str, list[DWARFDie]] = defaultdict(list)
+        self._declared_classes: dict[str, list[tuple[DWARFDie, Struct | None]]] = defaultdict(list)
+        self._nested_declarations: list[tuple[Struct, int, str, Struct | Enum]] = []
         self._uses: dict[tuple[str, str], tuple[int, DWARFDie]] = {}
         self.type_names = TypeNames()
 
@@ -748,7 +763,7 @@ class Visitor:
     def visit_namespace(self, die: DWARFDie) -> None:
         """Visit a namespace"""
         namespace = Namespace(name=die.short_name)
-        scope = namespace_scope(die)
+        scope = scope_name(die)
 
         for attribute in die.attributes:
             if attribute.name in {"DW_AT_decl_file", "DW_AT_decl_line"}:
@@ -1326,68 +1341,134 @@ class Visitor:
     def _add(self, filepath: str, lineno: int, obj: Object) -> None:
         self._files[filepath][lineno].append(obj)
 
-    def _note_type(self, scope: str, die: DWARFDie) -> None:
-        if die.tag not in TYPE_TAGS or not die.short_name:
-            return
+    def _note_type(self, scope: str | None, die: DWARFDie, container: Struct | None = None) -> str | None:
+        """Record a class or enum declared in scope, and return its qualified name when it is only declared."""
+        if scope is None or die.tag not in TYPE_TAGS or not die.short_name:
+            return None
 
-        name = f"{scope}::{die.short_name}"
+        name = f"{scope}::{unqualified_name(die)}"
         if not is_forward_declaration(die):
             self._defined.add(name)
         elif any(child.decl_line for child in die.children):
-            self._declared_classes[name].append(die)
+            self._declared_classes[name].append((die, container))
+        else:
+            return name
+        return None
+
+    def _note_nested_types(
+        self, die: DWARFDie, struct: Struct, children: list[DWARFDie], access: AccessAttribute
+    ) -> None:
+        """Record the classes and enums declared in a class, each one only declared at the first member naming it."""
+        scope = scope_name(die)
+        declared = {}
+        for child in children:
+            if name := self._note_type(scope, child, struct):
+                declared[child.unit.is_type_unit, child.offset] = (name, child)
+        if not declared:
+            return
+
+        lines = {}
+        for member in die.children:
+            if member.tag in MEMBER_TAGS and member.decl_line:
+                for used in used_declarations(member):
+                    if (key := (used.unit.is_type_unit, used.offset)) in declared:
+                        lines[key] = min(lines.get(key, member.decl_line), member.decl_line)
+
+        first = die.decl_line or min(struct.members, default=0)
+        for key, (name, child) in declared.items():
+            declaration = forward_declaration(child, unqualified_name(child))
+            declaration.parent = struct
+            declaration.access = access
+            self._nested_declarations.append((struct, lines.get(key, first), name, declaration))
 
     def _note_uses(self, path: str, line: int, die: DWARFDie) -> None:
         for declaration in used_declarations(die):
-            scope = namespace_scope(declaration.parent)
-            if scope is None or "<" in declaration.short_name:
+            if declaration.parent.tag in TYPE_TAGS or (scope := scope_name(declaration.parent)) is None:
                 continue
 
-            key = (path, f"{scope}::{declaration.short_name}")
+            key = (path, f"{scope}::{unqualified_name(declaration)}")
             if key not in self._uses or line < self._uses[key][0]:
                 self._uses[key] = (line, declaration)
 
     def _add_declarations(self) -> None:
         """Add the classes and enums that no visited unit defines: a class with members at its first member, any other
-        before its first use in each file."""
+        before its first use in each file, in a class at its first use there, and a specialization after its primary
+        template."""
         classes = {}
-        for name, dies in self._declared_classes.items():
+        while self._declared_classes:
+            name = next(iter(self._declared_classes))
+            dies = self._declared_classes.pop(name)
             if name in self._defined:
                 continue
 
             locations = [
                 (path, child.decl_line)
-                for die in dies
+                for die, container in dies
                 for child in die.children
-                if child.decl_line and (path := self._decl_file(child)) and is_under(path, self._base_dir)
+                if child.decl_line
+                and (path := self._decl_file(child))
+                and (container is not None or is_under(path, self._base_dir))
             ]
             if not locations:
                 continue
 
             path, line = classes[name] = min(locations)
-            for die in dies:
+            first = min(line for _, line in locations)
+            for die, container in dies:
                 self.visit(die)
                 struct = self._get(die)
-                struct.parent = self._get(die.parent)
                 struct.is_declaration_only = True
-                self._add(path, line, struct)
-                self._note_uses(path, line, die)
+                if "<" in struct.name and struct.template is None:
+                    struct.template = Template(name="")
+                if container is None:
+                    struct.parent = self._get(die.parent)
+                    self._add(path, line, struct)
+                    self._note_uses(path, line, die)
+                    continue
 
-        declarations = defaultdict(list)
+                struct.parent = container
+                if struct.access is None:
+                    struct.access = AccessAttribute.PRIVATE if isinstance(container, Class) else AccessAttribute.PUBLIC
+                container.members[first].append(struct)
+
+        nested = {}
+        for struct, line, name, declaration in self._nested_declarations:
+            if name not in self._defined and name not in classes:
+                nested.setdefault((id(struct), name), (struct, line, declaration))
+        for struct, line, declaration in reversed(nested.values()):
+            struct.members[line].insert(0, declaration)
+
+        primaries = {}
+        for path, lines in self._templates.items():
+            if not isinstance(path, str):
+                continue
+            for line, templates in lines.items():
+                for template in templates:
+                    if isinstance(template.declaration, Struct):
+                        scope = template.parent.qualified_name if template.parent else ""
+                        primaries.setdefault((scope, template.declaration.name), (path, line))
+
+        before, after = defaultdict(list), defaultdict(list)
+        specializations = set()
         for (path, name), (line, die) in sorted(self._uses.items()):
             printed = classes.get(name)
             if name in self._defined or (printed and printed[0] == path and printed[1] <= line):
                 continue
 
-            if die.tag == "DW_TAG_enumeration_type":
-                declaration = Enum(name=die.short_name, is_class=True, base=ENUM_BASES.get(byte_size(die)))
-            else:
-                declaration = RECORD_KINDS[die.tag](name=die.short_name)
-            declaration.is_declaration = True
+            declaration = forward_declaration(die, unqualified_name(die))
             declaration.parent = self._get(die.parent)
-            declarations[path, line].append(declaration)
+            scope = declaration.parent.qualified_name if declaration.parent else ""
+            primary = primaries.get((scope, template_name(declaration.name))) if declaration.template else None
+            if primary is None:
+                before[path, line].append(declaration)
+            elif name not in specializations:
+                specializations.add(name)
+                after[primary].append(declaration)
 
-        for (path, line), objects in declarations.items():
+        for (path, line), objects in before.items():
             self._files[path][line][:0] = objects
+        for (path, line), objects in after.items():
+            self._files[path][line] += objects
 
     def _register_template(self, key: str | int, lineno: int, template: Template) -> Template | None:
         if not template.declaration:
@@ -1547,8 +1628,11 @@ class Visitor:
         overlapping = no_unique_address(die, self._is_empty, self.context.cu_addr_size)
         template_params = []
         linkage_names = set()
+        nested_types = []
         for child in die.children:
             if child.tag in MEMBER_TAGS:
+                if child.tag in TYPE_TAGS:
+                    nested_types.append(child)
                 if is_forward_declaration(child) or not child.decl_line:
                     continue
 
@@ -1632,6 +1716,9 @@ class Visitor:
 
                 case _:
                     self._unhandled_tag(die, child)
+
+        if nested_types:
+            self._note_nested_types(die, struct, nested_types, access)
 
         if struct.is_closure:
             self._rebuild_lambda(die, struct)

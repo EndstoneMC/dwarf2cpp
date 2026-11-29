@@ -7,6 +7,10 @@ struct allocator {
 extern template struct allocator<int>;
 extern template struct allocator<vector<int> >;
 extern template struct allocator<float>;
+template<>
+struct allocator<char>;
+template<>
+struct char_traits<char>;
 template<typename C, typename Traits = char_traits<char>, typename Alloc = allocator<char>>
 struct basic_string;
 template<>
@@ -21,6 +25,8 @@ struct vector {
 extern template struct vector<int, allocator<int> >;
 extern template struct vector<vector<int>, allocator<vector<int> > >;
 extern template struct vector<float, allocator<float> >;
+template<>
+struct vector<Explicit, allocator<Explicit> >;
 struct error_code {
     int value;
 };

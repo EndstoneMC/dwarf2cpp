@@ -7,6 +7,8 @@ extern template struct Box<float>;
 extern template struct Box<int *>;
 extern template struct Box<int *(*)(char)>;
 extern template struct Box<long *(*)(short)>;
+template<>
+struct Box<char>;
 template<typename T>
 using Boxed = Box<T>;
 template<typename T>

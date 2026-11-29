@@ -18,7 +18,7 @@
     {%- set content -%}
     {%- for member in run -%}
       {%- with obj = member -%}
-        {{- ("\n" if obj.template or obj.kind == "template" else " ") if not loop.first -}}
+        {{- ("\n" if obj.template or obj.kind == "template" or loop.previtem.is_declaration else " ") if not loop.first -}}
         {%- include "{}.jinja".format(obj.kind) with context -%}{{ ";" if not loop.last else ";\n" }}
       {%- endwith -%}
     {%- endfor -%}

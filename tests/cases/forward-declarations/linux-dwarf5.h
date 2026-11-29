@@ -29,6 +29,7 @@ struct Hidden;
 Hidden *hidden_pointer;
 } // namespace anonymous
 struct Holder {
+    struct Nested;
     Holder::Nested *nested;
 };
 Holder holder;
@@ -42,6 +43,8 @@ void take(Parameter *);
 struct Aliased;
 using Alias = Aliased *;
 Alias alias;
+template<>
+struct Box<int>;
 Box<int> *box_pointer;
 struct Argument;
 template<typename T>
