@@ -36,6 +36,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Printed arrays of function pointers, `__restrict` pointers and `_Atomic` types in full
 - Stopped printing a definition a second time under a scope that cannot be named, such as `structure ::f`, and kept a lambda's parameter names
 - Put `alignas` after the class key and printed the alignment of typedefs and enums as `__attribute__((aligned(N)))`, which also fixes a crash on aligned enums
+- Kept the return type of a free function named like its namespace
 
 ## [0.1.0] - 2026-05-16
 

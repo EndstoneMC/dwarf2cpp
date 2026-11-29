@@ -532,7 +532,8 @@ class Visitor:
                     "operator co_await",
                 }:
                     returns = None
-                elif class_name := die.parent.short_name.split("<", maxsplit=1)[0] if die.parent.short_name else None:
+                elif is_member_function and die.parent.short_name:
+                    class_name = die.parent.short_name.split("<", maxsplit=1)[0]
                     function_name = name.split("<", maxsplit=1)[0]
                     if function_name == class_name or function_name == f"~{class_name}":
                         returns = None
