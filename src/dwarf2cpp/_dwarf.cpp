@@ -4,6 +4,8 @@
 #include <llvm/DebugInfo/DWARF/DWARFDie.h>
 #include <llvm/DebugInfo/DWARF/DWARFTypeUnit.h>
 #include <llvm/Demangle/Demangle.h>
+#include <llvm/Demangle/ItaniumDemangle.h>
+#include <llvm/Support/Allocator.h>
 
 #include <nanobind/nanobind.h>
 #include <nanobind/operators.h>
@@ -116,6 +118,137 @@ private:
     llvm::raw_string_ostream os;
     dwarf2cpp::DWARFTypePrinter<llvm::DWARFDie> printer;
 };
+
+namespace {
+namespace itanium = llvm::itanium_demangle;
+
+class NodeAllocator {
+public:
+    void reset() { alloc_.Reset(); }
+
+    template <typename T, typename... Args>
+    T *makeNode(Args &&...args) {
+        return new (alloc_.Allocate(sizeof(T), alignof(T))) T(std::forward<Args>(args)...);
+    }
+
+    void *allocateNodeArray(size_t size) {
+        return alloc_.Allocate(sizeof(itanium::Node *) * size, alignof(itanium::Node *));
+    }
+
+private:
+    llvm::BumpPtrAllocator alloc_;
+};
+
+class PatternParser : public itanium::AbstractManglingParser<PatternParser, NodeAllocator> {
+    using Base = itanium::AbstractManglingParser<PatternParser, NodeAllocator>;
+
+public:
+    PatternParser(const std::string &mangled, const std::vector<std::string> &names)
+        : Base(mangled.data(), mangled.data() + mangled.size()), names_(names) {}
+
+    itanium::Node *parseTemplateParam() {
+        const char *begin = First;
+        itanium::Node *param = Base::parseTemplateParam();
+        if (param == nullptr || HasIncompleteTemplateParameterTracking) {
+            return param;
+        }
+        std::string_view text(begin, First - begin);
+        if (text[1] == 'L') {
+            return param;
+        }
+        size_t index = 0;
+        if (text.size() > 2) {
+            llvm::StringRef(text.data() + 1, text.size() - 2).getAsInteger(10, index);
+            ++index;
+        }
+        bool forward = param->getKind() == itanium::Node::KForwardTemplateReference;
+        bool looked_up
+            = !TemplateParams.empty() && TemplateParams[0] && index < TemplateParams[0]->size();
+        if (!forward && !looked_up) {
+            return param;
+        }
+        if (index < names_.size()) {
+            return make<itanium::NameType>(names_[index]);
+        }
+        return make<itanium::NameType>(text);
+    }
+
+private:
+    const std::vector<std::string> &names_;
+};
+
+struct FunctionPattern {
+    std::string base_name;
+    std::optional<std::string> return_type;
+    std::vector<std::string> parameters;
+    std::string qualifiers;
+};
+
+std::string PrintNode(const itanium::Node *node) {
+    itanium::OutputBuffer buffer;
+    node->print(buffer);
+    std::string result(std::string_view(buffer.getBuffer(), buffer.getCurrentPosition()));
+    std::free(buffer.getBuffer());
+    return result;
+}
+
+const itanium::Node *UnqualifiedName(const itanium::Node *name) {
+    while (true) {
+        switch (name->getKind()) {
+            case itanium::Node::KAbiTagAttr:
+                name = static_cast<const itanium::AbiTagAttr *>(name)->Base;
+                break;
+            case itanium::Node::KModuleEntity:
+                name = static_cast<const itanium::ModuleEntity *>(name)->Name;
+                break;
+            case itanium::Node::KNestedName:
+                name = static_cast<const itanium::NestedName *>(name)->Name;
+                break;
+            case itanium::Node::KLocalName:
+                name = static_cast<const itanium::LocalName *>(name)->Entity;
+                break;
+            case itanium::Node::KNameWithTemplateArgs:
+                name = static_cast<const itanium::NameWithTemplateArgs *>(name)->Name;
+                break;
+            default:
+                return name;
+        }
+    }
+}
+
+std::optional<FunctionPattern> DemangleFunctionPattern(const std::string &mangled,
+                                                       const std::vector<std::string> &names) {
+    PatternParser parser(mangled, names);
+    const itanium::Node *root = parser.parse();
+    if (root == nullptr || root->getKind() != itanium::Node::KFunctionEncoding) {
+        return std::nullopt;
+    }
+    const auto *encoding = static_cast<const itanium::FunctionEncoding *>(root);
+    FunctionPattern pattern;
+    pattern.base_name = PrintNode(UnqualifiedName(encoding->getName()));
+    if (encoding->getReturnType() != nullptr) {
+        pattern.return_type = PrintNode(encoding->getReturnType());
+    }
+    for (const itanium::Node *param : encoding->getParams()) {
+        pattern.parameters.push_back(PrintNode(param));
+    }
+    if (encoding->getCVQuals() & itanium::QualConst) {
+        pattern.qualifiers += " const";
+    }
+    if (encoding->getCVQuals() & itanium::QualVolatile) {
+        pattern.qualifiers += " volatile";
+    }
+    if (encoding->getCVQuals() & itanium::QualRestrict) {
+        pattern.qualifiers += " restrict";
+    }
+    if (encoding->getRefQual() == itanium::FrefQualLValue) {
+        pattern.qualifiers += " &";
+    } else if (encoding->getRefQual() == itanium::FrefQualRValue) {
+        pattern.qualifiers += " &&";
+    }
+    return pattern;
+}
+} // namespace
 
 NB_MODULE(_dwarf, m) {
     nb::enum_<llvm::dwarf::AccessAttribute>(m, "AccessAttribute", nb::is_arithmetic())
@@ -336,4 +469,25 @@ Returns:
         .def("append_unqualified_name_after", &PyDWARFTypePrinter::appendUnqualifiedNameAfter)
         .def("append_scopes", &PyDWARFTypePrinter::appendScopes)
         .def("__str__", &PyDWARFTypePrinter::string);
+
+    nb::class_<FunctionPattern>(
+        m,
+        "FunctionPattern",
+        "A function's signature demangled with its template parameters left unsubstituted.")
+        .def_ro("base_name", &FunctionPattern::base_name)
+        .def_ro("return_type", &FunctionPattern::return_type)
+        .def_ro("parameters", &FunctionPattern::parameters)
+        .def_ro("qualifiers", &FunctionPattern::qualifiers);
+
+    m.def("demangle_function_pattern",
+          &DemangleFunctionPattern,
+          nb::arg("mangled"),
+          nb::arg("template_parameter_names"),
+          R"doc(Demangle a function template specialization's linkage name to its pattern.
+
+Each template parameter reference prints as the name at its index in
+template_parameter_names, or as its mangling when the list is too short.
+
+Returns:
+    The pattern, or None if the name does not demangle to a function.)doc");
 }
