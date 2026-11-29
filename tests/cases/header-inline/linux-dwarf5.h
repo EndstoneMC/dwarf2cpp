@@ -3,10 +3,10 @@ int external(int x);
 int use(int k);
 // ---- header.h
 int sink(int);
-int twice(int x);
-int folded(int x);
-int squared(int x);
-extern "C" int c_inline(int x);
+inline int twice(int x);
+inline int folded(int x);
+inline int squared(int x);
+extern "C" inline int c_inline(int x);
 static int internal(int x);
 namespace {
 int hidden(int x);
@@ -21,9 +21,9 @@ struct Widget {
     static int make(int x);
     int value;
 };
-Widget::Widget(int v);
-int Widget::get() const;
-int Widget::make(int x);
+inline Widget::Widget(int v);
+inline int Widget::get() const;
+inline int Widget::make(int x);
 template<typename T>
 struct Box; 
 template<>

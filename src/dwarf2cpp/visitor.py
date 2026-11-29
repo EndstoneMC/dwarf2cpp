@@ -420,6 +420,20 @@ def is_closure(die: DWARFDie) -> bool:
     )
 
 
+def in_template_specialization(die: DWARFDie) -> bool:
+    parent = die.parent
+    while parent is not None and parent.tag in RECORD_TAGS:
+        record = parent.resolve_type_unit_reference() or parent
+        if any(child.tag in PARAMETER_TAGS for child in record.children):
+            return True
+        parent = parent.parent
+    return False
+
+
+def unit_main_file(unit: DWARFUnit) -> str:
+    return normalize_path(unit.unit_die.short_name or "", unit.compilation_dir)
+
+
 def in_cpp_unit(die: DWARFDie) -> bool:
     language = die.unit.unit_die.find("DW_AT_language")
     return language is not None and language.as_constant() in CPP_LANGUAGES
@@ -501,7 +515,7 @@ class Visitor:
 
         for cu in (pbar := tqdm(compile_units, bar_format="[{n_fmt}/{total_fmt}] {desc}")):
             cu_die = cu.unit_die
-            main_file = normalize_path(cu_die.short_name or "", cu.compilation_dir)
+            main_file = unit_main_file(cu)
 
             if is_absolute(main_file) and not is_under(main_file, self._base_dir):
                 pbar.set_description_str(f"Skipping compile unit {main_file}")
@@ -981,6 +995,16 @@ class Visitor:
             is_internal = die.find("DW_AT_external") is None and not in_unnamed_namespace(die)
             function.is_static = is_internal and not template_params
             function.is_extern_c = die.linkage_name is None and die.short_name != "main" and in_cpp_unit(die)
+
+        if die.find("DW_AT_declaration") is None and not template_params:
+            entity = spec if spec is not None else die
+            decl_file = self._decl_file(die)
+            function.is_inline = (
+                entity.find("DW_AT_external") is not None
+                and not in_template_specialization(entity)
+                and decl_file is not None
+                and decl_file != unit_main_file(die.unit)
+            )
 
         if template_params:
             names = [p.short_name for p in template_params]

@@ -60,6 +60,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Gave a variable template's primary declaration the type its specializations share, such as `const T zero;`, instead of the first specialization's
 - Printed `__attribute__((packed))` on records whose layout shows they are packed
 - Printed a member function that is only declared and called once, under its own access, instead of twice
+- Printed `inline` on functions with external linkage that are defined in a header
 
 ## [0.1.0] - 2026-05-16
 

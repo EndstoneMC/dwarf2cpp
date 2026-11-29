@@ -13,4 +13,4 @@ struct W {
     void other(int b);
     int inl(int c);
 };
-int W::inl(int c);
+inline int W::inl(int c);

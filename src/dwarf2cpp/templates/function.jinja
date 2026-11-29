@@ -1,6 +1,7 @@
 {{- 'extern "C" ' if obj.is_extern_c -}}
 {{- "template<>\n" if obj.template -}}
 {{- "[[noreturn]] " if obj.noreturn -}}
+{{- "inline " if obj.is_inline -}}
 {{- "virtual " if obj.virtuality -}}
 {{- "explicit " if obj.is_explicit -}}
 {{- "static " if obj.is_static -}}
