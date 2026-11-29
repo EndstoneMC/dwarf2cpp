@@ -34,10 +34,8 @@ class Namespace:
 
     @property
     def qualified_name(self) -> str:
-        if self.parent is None:
-            return self.name or ""
-
-        return f"{self.parent.qualified_name}::{self.name}"
+        name = self.name or "(anonymous namespace)"
+        return f"{self.parent.qualified_name}::{name}" if self.parent else name
 
 
 @dataclass

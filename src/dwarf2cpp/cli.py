@@ -1,4 +1,6 @@
 import logging
+import re
+from collections.abc import Callable
 from pathlib import Path
 
 import click
@@ -26,7 +28,11 @@ def switch_namespaces(env: Environment, opened: list[Namespace], chain: list[Nam
     return "".join(closes + opens)
 
 
-def render_file(env: Environment, file: dict[int, list[Object]]) -> str:
+def unqualify(text: str, scope: str) -> str:
+    return re.sub(rf"(?<![\w:]){re.escape(scope)}", "", text)
+
+
+def render_file(env: Environment, file: dict[int, list[Object]], cleanup: Callable[[str], str]) -> str:
     text = ""
     opened: list[Namespace] = []
     for _, objects in sorted(file.items()):
@@ -38,7 +44,10 @@ def render_file(env: Environment, file: dict[int, list[Object]]) -> str:
 
             if i > 0 and (obj.template or obj.kind == "template"):
                 text += "\n"
-            text += env.get_template(f"{obj.kind}.jinja").render(obj=obj)
+            declaration = cleanup(env.get_template(f"{obj.kind}.jinja").render(obj=obj))
+            if obj.parent and obj.kind != "imported_declaration":
+                declaration = unqualify(declaration, cleanup(f"{obj.parent.qualified_name}::"))
+            text += declaration
             text += "; " if i < len(objects) - 1 else ";\n"
 
     return text + switch_namespaces(env, opened, [])
@@ -66,8 +75,7 @@ def main(path: Path, base_dir: str, output_path: Path | None):
     env.filters["insert_name"] = do_insert_name
 
     for rel_path, file in (pbar := tqdm(visitor.files)):
-        result = render_file(env, file)
-        result = visitor.type_names.cleanup(result)
+        result = render_file(env, file, visitor.type_names.cleanup)
         output_file = output_path / rel_path
         output_file.parent.mkdir(parents=True, exist_ok=True)
         with output_file.open("w", encoding="utf-8") as f:

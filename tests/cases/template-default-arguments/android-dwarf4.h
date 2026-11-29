@@ -7,35 +7,35 @@ struct allocator<int> {
     int x;
 }; 
 template<>
-struct allocator<std::vector<int> > {
+struct allocator<vector<int> > {
     int x;
 }; 
 template<>
 struct allocator<float> {
     int x;
 };
-template<typename C, typename Traits = std::char_traits<char>, typename Alloc = std::allocator<char>>
+template<typename C, typename Traits = char_traits<char>, typename Alloc = allocator<char>>
 struct basic_string; 
 template<>
-struct basic_string<char, std::char_traits<char>, std::allocator<char> > {
+struct basic_string<char, char_traits<char>, allocator<char> > {
     char * data;
 };
-template<typename T, typename Alloc = std::allocator<int>>
+template<typename T, typename Alloc = allocator<int>>
 struct vector; 
 template<>
-struct vector<int, std::allocator<int> > {
+struct vector<int, allocator<int> > {
     int * begin;
-    std::allocator<int> alloc;
+    allocator<int> alloc;
 }; 
 template<>
-struct vector<std::vector<int>, std::allocator<std::vector<int> > > {
-    std::vector<int> * begin;
-    std::allocator<std::vector<int> > alloc;
+struct vector<vector<int>, allocator<vector<int> > > {
+    vector<int> * begin;
+    allocator<vector<int> > alloc;
 }; 
 template<>
-struct vector<float, std::allocator<float> > {
+struct vector<float, allocator<float> > {
     float * begin;
-    std::allocator<float> alloc;
+    allocator<float> alloc;
 };
 struct error_code {
     int value;
@@ -59,19 +59,19 @@ enum qualifier {
     packed_highp = 0,
     defaultp = 0,
 };
-template<int L, typename T, glm::qualifier Q = 0>
+template<int L, typename T, qualifier Q = 0>
 struct vec; 
 template<>
-struct vec<2, int, (glm::qualifier)0> {
+struct vec<2, int, (qualifier)0> {
     int v[2];
 }; 
 template<>
-struct vec<3, float, (glm::qualifier)0> {
+struct vec<3, float, (qualifier)0> {
     float v[3];
 };
 struct Bounds {
-    glm::vec3 min;
-    glm::vec3 max;
+    vec3 min;
+    vec3 max;
 };
 } // namespace glm
 namespace Bedrock {
@@ -83,7 +83,7 @@ struct Result<int, std::error_code> {
     std::error_code error;
 };
 struct Loader {
-    Bedrock::Result<int> last;
+    Result<int> last;
 };
 } // namespace Bedrock
 namespace lib {
@@ -114,8 +114,8 @@ struct Outer<int> {
     };
 };
 struct Owner {
-    lib::Buffer<int> small;
-    lib::Buffer<int, 4> tiny;
+    Buffer<int> small;
+    Buffer<int, 4> tiny;
 };
 } // namespace lib
 struct Holder {
