@@ -662,9 +662,10 @@ class Visitor:
             if not declaration:
                 return
 
-            if die.find("DW_AT_object_pointer"):
-                # check if we have the object pointer (i.e., this), if not, then this is a static member function
-                assert not declaration.is_static, "Expect non-static member function."
+            pointer = die.find("DW_AT_object_pointer")
+            if pointer is not None and pointer.as_referenced_die().find("DW_AT_artificial") is None:
+                declaration.is_static = False
+                declaration.explicit_object = True
 
             # this is a definition outside the body of the namespace, use fully qualified name
             printer = DWARFTypePrinter()
@@ -678,6 +679,7 @@ class Visitor:
                 is_const=declaration.is_const,
                 is_volatile=declaration.is_volatile,
                 ref_qualifier=declaration.ref_qualifier,
+                explicit_object=declaration.explicit_object,
                 is_hidden=is_hidden,
             )
             if (namespace := enclosing_namespace(spec)) is not None:
@@ -707,11 +709,13 @@ class Visitor:
                     if function_name == class_name or function_name == f"~{class_name}":
                         returns = None
 
+            explicit_object = is_member_function and (die.linkage_name or "").startswith("_ZNH")
             # for member function, we set is_static to True by default, unless we find the `this` pointer later
             function = Function(
                 name=name,
                 returns=returns,
-                is_static=is_member_function,
+                is_static=is_member_function and not explicit_object,
+                explicit_object=explicit_object,
                 is_hidden=is_hidden,
             )
 

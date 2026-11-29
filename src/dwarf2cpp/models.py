@@ -109,6 +109,7 @@ class Function(Object):
     is_const: bool = False
     is_volatile: bool = False
     ref_qualifier: str | None = None
+    explicit_object: bool = False
     virtuality: VirtualityAttribute | None = None
 
     def merge(self, other: Object) -> bool:
@@ -132,6 +133,7 @@ class Function(Object):
         self.is_const = self.is_const or other.is_const
         self.is_volatile = self.is_volatile or other.is_volatile
         self.ref_qualifier = self.ref_qualifier or other.ref_qualifier
+        self.explicit_object = self.explicit_object or other.explicit_object
         self.virtuality = self.virtuality or other.virtuality
         return True
 
@@ -310,6 +312,8 @@ def apply_pattern(function: Function, pattern: FunctionPattern) -> None:
     parameters = [p for p in function.parameters if p.kind == ParameterKind.POSITIONAL]
     variadic = [p for p in function.parameters if p.kind == ParameterKind.VARIADIC]
     types = [t for t in pattern.parameters if t != "..."]
+    if function.explicit_object and types:
+        types[0] = types[0].removeprefix("this ")
     packs = [i for i, t in enumerate(types) if t.endswith("...")]
     if len(packs) > 1 or len(types) - len(packs) > len(parameters) or (not packs and len(types) != len(parameters)):
         return
