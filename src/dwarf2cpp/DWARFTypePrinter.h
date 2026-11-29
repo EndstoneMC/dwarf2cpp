@@ -11,6 +11,7 @@
 
 #include "llvm/ADT/StringExtras.h"
 #include "llvm/ADT/StringRef.h"
+#include "llvm/ADT/StringSwitch.h"
 #include "llvm/BinaryFormat/Dwarf.h"
 #include "llvm/Support/Error.h"
 
@@ -530,6 +531,12 @@ bool DWARFTypePrinter<DieType>::appendTemplateParameters(DieType D,
       StringRef Name = RawName;
       auto V = C.find(dwarf::DW_AT_const_value);
       bool IsQualifiedChar = false;
+      StringRef Prefix = StringSwitch<StringRef>(Name)
+                             .Case("wchar_t", "L")
+                             .Case("char8_t", "u8")
+                             .Case("char16_t", "u")
+                             .Case("char32_t", "U")
+                             .Default("");
       if (Name == "bool") {
         OS << (*V->getAsUnsignedConstant() ? "true" : "false");
       } else if (Name == "short") {
@@ -557,19 +564,22 @@ bool DWARFTypePrinter<DieType>::appendTemplateParameters(DieType D,
         OS << "ULL";
       } else if (Name == "char" ||
                  (IsQualifiedChar =
-                      (Name == "unsigned char" || Name == "signed char"))) {
+                      (Name == "unsigned char" || Name == "signed char")) ||
+                 !Prefix.empty()) {
         // FIXME: check T's DW_AT_type to see if it's signed or not (since
         // char signedness is implementation defined).
         auto Val = *V->getAsSignedConstant();
+        if (!Prefix.empty())
+          Val = static_cast<uint32_t>(Val);
         // Copied/hacked up from Clang's CharacterLiteral::print - incomplete
-        // (doesn't actually support different character types/widths, sign
-        // handling's not done, and doesn't correctly test if a character is
-        // printable or needs to use a numeric escape sequence instead)
+        // (sign handling's not done, and doesn't correctly test if a character
+        // is printable or needs to use a numeric escape sequence instead)
         if (IsQualifiedChar) {
           OS << '(';
           OS << Name;
           OS << ')';
         }
+        OS << Prefix;
         switch (Val) {
         case '\\':
           OS << "'\\\\'";
@@ -600,7 +610,7 @@ bool DWARFTypePrinter<DieType>::appendTemplateParameters(DieType D,
           OS << "'\\v'";
           break;
         default:
-          if ((Val & ~0xFFu) == ~0xFFu)
+          if ((Val & ~0xFFu) == ~0xFFu && Prefix.empty())
             Val &= 0xFFu;
           if (Val < 127 && Val >= 32) {
             OS << "'";

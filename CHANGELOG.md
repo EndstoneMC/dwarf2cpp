@@ -50,6 +50,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Printed the unnamed bitfields that move a later bitfield, so a record keeps its layout
 - Printed a C++23 explicit object parameter as `this` instead of stopping at its method
 - Printed GNU vector types with `__attribute__((__vector_size__))` instead of as arrays
+- Printed `wchar_t`, `char8_t`, `char16_t` and `char32_t` template arguments, which were left empty
 
 ## [0.1.0] - 2026-05-16
 
