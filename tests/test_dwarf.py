@@ -58,6 +58,14 @@ def test_string_is_not_unsigned(case: dict[str, DWARFDie]) -> None:
         case["Negative"].find("DW_AT_name").as_unsigned_constant()
 
 
+@pytest.mark.parametrize(("config", "version"), [("linux-dwarf5", 5), ("android-dwarf4", 4)])
+def test_unit_version(config: str, version: int) -> None:
+    context = DWARFContext(str(CASE_DIR.parent / "type-units" / f"{config}.o"))
+    units = [*context.info_section_units, *context.types_section_units]
+    assert any(unit.is_type_unit for unit in units)
+    assert {unit.version for unit in units} == {version}
+
+
 @pytest.fixture(params=CONFIGS)
 def closure(request: pytest.FixtureRequest) -> Iterator[tuple[DWARFDie, DWARFDie, DWARFDie]]:
     context = DWARFContext(str(CASE_DIR.parent / "lambda-closures" / f"{request.param}.o"))

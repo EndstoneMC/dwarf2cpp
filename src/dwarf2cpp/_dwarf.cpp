@@ -483,6 +483,7 @@ NB_MODULE(_dwarf, m) {
         .def_prop_ro("offset", &llvm::DWARFUnit::getOffset)
         .def_prop_ro("length", &llvm::DWARFUnit::getLength)
         .def_prop_ro("is_type_unit", &llvm::DWARFUnit::isTypeUnit)
+        .def_prop_ro("version", &llvm::DWARFUnit::getVersion)
         .def_prop_ro("unit_die",
                      [](llvm::DWARFUnit &self) -> std::optional<llvm::DWARFDie> {
                          if (auto die = self.getUnitDIE(false); die.isValid()) {
