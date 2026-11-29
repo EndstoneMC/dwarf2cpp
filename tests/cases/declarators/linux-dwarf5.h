@@ -1,0 +1,32 @@
+struct S {
+    int m;
+    void f(int);
+    void g() const;
+    void h();
+    void v();
+};
+struct Declarators {
+    void (*fp)(int, ...);
+    int (*pa)[3];
+    void (* afp[4];
+    int (*(*ffp)(int))(char);
+    int S::* dm;
+    void (S::*mf)(int);
+    void (S::*cmf)() const;
+    void (S::*rmf)() &&;
+    void (S::*vmf)() volatile;
+    void (S::* amf[2];
+    const int *volatile pcv;
+    restrict rp;
+    const char *const * ppc;
+    int arr2[2][3];
+    float vec[4];
+    std::nullptr_t np;
+    __int128 i128;
+    void (*nfp)(int);
+    int(S::**pcm)[2];
+    int (*const (*fra)[2];
+};
+S s;
+Declarators declarators;
+void use(int (& ra)[3], void (& fr)(int), int *const cp, const int * carr, void (S::*const cmfp)(int), int (&& rr)[2]);

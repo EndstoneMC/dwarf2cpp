@@ -1,0 +1,35 @@
+struct Empty {
+};
+struct Aligned alignas(32) {
+    int x;
+};
+struct AlignedMember {
+    char c;
+    alignas(16) int y;
+};
+struct Packed {
+    char c;
+    int i;
+};
+struct NoUniqueAddress {
+    Empty empty;
+    int value;
+};
+class Access {
+    int private_field;
+
+protected:
+    int protected_field;
+
+public:
+    int public_field;
+};
+struct Friend {
+    int f;
+};
+Aligned aligned;
+AlignedMember aligned_member;
+Packed packed;
+NoUniqueAddress no_unique_address;
+Access access;
+Friend friend_value;

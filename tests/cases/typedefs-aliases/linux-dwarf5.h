@@ -1,0 +1,32 @@
+using Int = int;
+using Long = long;
+using Byte = unsigned char; using BytePtr = unsigned char *;
+typedef struct {
+    int x; int y;
+} Point;
+using Callback = int (*)(int, void *);
+using Handler = void (*)(const char *);
+using Array4 = int[4];
+using Nested = Int;
+struct Table {
+    using Key = int;
+    using Value = const char *;
+    Table::Key key;
+    Table::Value value;
+    Callback callback;
+};
+using TableAlias = Table;
+using TablePtr = Table *;
+using MemberPtr = int Table::*;
+Int i;
+Long l;
+Byte b;
+BytePtr bp;
+Point p;
+Callback cb;
+Handler h;
+Array4 arr;
+Nested n;
+TableAlias ta;
+TablePtr tp;
+MemberPtr mp;
