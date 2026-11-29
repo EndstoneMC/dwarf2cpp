@@ -20,7 +20,8 @@ struct __attribute__((packed)) alignas(1) Pragma1 {
     char c;
     double d;
 };
-struct alignas(2) Pragma2 {
+_Pragma("pack(push, 2)") struct Pragma2 {
+    _Pragma("pack(pop)")
     char c;
     int i;
 };

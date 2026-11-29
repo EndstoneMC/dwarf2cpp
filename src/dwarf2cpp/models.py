@@ -155,6 +155,7 @@ class Struct(Object):
     bases: list[tuple[str, AccessAttribute | None]] = field(default_factory=list)
     members: dict[int, list[Object]] = field(default_factory=lambda: defaultdict(list))
     alignment: int | None = None
+    pack: int | None = None
     is_packed: bool = False
     is_closure: bool = False
     is_declaration_only: bool = False
@@ -172,6 +173,7 @@ class Struct(Object):
             self.members[lineno] = merge_objects(self.members[lineno] + objects)
 
         self.alignment = self.alignment or other.alignment
+        self.pack = self.pack or other.pack
         self.is_packed = self.is_packed or other.is_packed
         return True
 

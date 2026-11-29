@@ -46,7 +46,8 @@ struct __attribute__((packed)) WidePacked {
     char a[201];
     int i;
 };
-struct alignas(2) WidePragma2 {
+_Pragma("pack(push, 2)") struct WidePragma2 {
+    _Pragma("pack(pop)")
     char a[201];
     int i;
 };

@@ -1,4 +1,5 @@
-struct alignas(2) Pack2 {
+_Pragma("pack(push, 2)") struct Pack2 {
+    _Pragma("pack(pop)")
     char c;
     int i;
     char d;
@@ -14,17 +15,20 @@ union __attribute__((packed)) alignas(2) Pack2Union {
     char c[5];
     int i;
 };
-typedef struct alignas(2) {
+typedef _Pragma("pack(push, 2)") struct {
+    _Pragma("pack(pop)")
     char c;
     int i;
 } Pack2Typedef;
-union alignas(2) Pack2Wide {
+_Pragma("pack(push, 2)") union Pack2Wide {
+    _Pragma("pack(pop)")
     double d;
     char c[8];
 };
 struct alignas(2) Pack2Holder {
     char c;
-    alignas(2) struct alignas(2) {
+    alignas(2) _Pragma("pack(push, 2)") struct {
+        _Pragma("pack(pop)")
         char c;
         int i;
     } inline_member;
@@ -32,16 +36,20 @@ struct alignas(2) Pack2Holder {
 template<typename T>
 struct Pack2Template;
 template<>
-struct alignas(2) Pack2Template<int> {
+_Pragma("pack(push, 2)") struct Pack2Template<int> {
+    _Pragma("pack(pop)")
     char c;
     int value;
 };
-struct alignas(1) Pack1Double {
+_Pragma("pack(push, 1)") struct Pack1Double {
+    _Pragma("pack(pop)")
     double d;
 };
-struct alignas(4) Outer {
+_Pragma("pack(push, 4)") struct Outer {
+    _Pragma("pack(pop)")
     char c;
-    struct alignas(4) Inner {
+    _Pragma("pack(push, 4)") struct Inner {
+        _Pragma("pack(pop)")
         char c;
         double d;
     };

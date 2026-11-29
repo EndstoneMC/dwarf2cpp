@@ -2,12 +2,13 @@
 
 {{- "// declaration only\n" if obj.is_declaration_only -}}
 {{- "template<>\n" if obj.template -}}
-{{ obj.kind }}{{ " __attribute__((packed))" if obj.is_packed }}{{ " alignas({})".format(obj.alignment) if obj.alignment }}{{ " " ~ obj.name if obj.name }}
+{{ '_Pragma("pack(push, {})") '.format(obj.pack) if obj.pack }}{{ obj.kind }}{{ " __attribute__((packed))" if obj.is_packed }}{{ " alignas({})".format(obj.alignment) if obj.alignment }}{{ " " ~ obj.name if obj.name }}
 {%- if not obj.is_declaration -%}
 {%- for base, access in obj.bases -%}
 {{ " : " if loop.first }}{{ access.name.lower() ~ " " if access }}{{ base }}{{ ", " if not loop.last }}
 {%- endfor -%}
 {{ " {" }}
+{{ '    _Pragma("pack(pop)")\n' if obj.pack -}}
 {% for _, members in obj.members | dictsort -%}
   {%- for access, run in members | access_runs -%}
     {%- if access != ns.access -%}

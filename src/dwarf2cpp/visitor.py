@@ -1614,7 +1614,12 @@ class Visitor:
 
             match attribute.name:
                 case "DW_AT_alignment":
-                    struct.alignment = attribute.value.as_unsigned_constant()
+                    alignment = attribute.value.as_unsigned_constant()
+                    natural, packed = self._record_layout(die)
+                    if packed or natural is None or alignment >= natural:
+                        struct.alignment = alignment
+                    else:
+                        struct.pack = alignment
                 case "DW_AT_accessibility":
                     struct.access = AccessAttribute(attribute.value.as_unsigned_constant())
                 case "DW_AT_calling_convention":
@@ -1730,6 +1735,7 @@ class Visitor:
             declaration.bases = []
             declaration.members = {}
             declaration.alignment = None
+            declaration.pack = None
             declaration.is_packed = False
             declaration.is_declaration = True
 
