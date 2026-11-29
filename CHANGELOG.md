@@ -6,11 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- Added `--strict` to stop at the first unhandled DWARF attribute, which is otherwise logged once and skipped
+- Rebuilt a class template with several specializations as one generalized definition
+
 ### Changed
 - Switched the Python build backend from scikit-build-core-conan to conan-py-build
 - Upgraded LLVM to 22.1.7 and replaced the vendored `DWARFTypePrinter` workaround with LLVM's own
 - Migrated the C++ bindings from pybind11 to nanobind, built against the stable ABI
   (`Py_LIMITED_API`) so a single `cp312-abi3` wheel covers Python 3.12+
+- Omitted an enumerator's value when it follows from the one before
+- Joined a declarator's name without a space after `*` and `&`, as LLVM's type printer does
 
 ### Removed
 - Dropped Python 3.10 and 3.11 support (nanobind's stable ABI requires 3.12+)
