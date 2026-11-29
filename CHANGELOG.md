@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 - Kept the `&` and `&&` ref-qualifiers of member functions
 - Kept the `volatile` qualifier of member functions
+- Kept the return type of `operator new`, `operator delete` and `operator co_await`
 
 ## [0.1.0] - 2026-05-16
 

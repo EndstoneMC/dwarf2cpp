@@ -9,12 +9,12 @@ struct Arena {
     char * base;
 };
 struct Resource {
-    static operator new(size_t size);
-    static operator new[](size_t size);
-    static operator new(size_t size, Arena & arena);
-    static operator delete(void * ptr);
-    static operator delete[](void * ptr);
-    operator co_await() const;
+    static void * operator new(size_t size);
+    static void * operator new[](size_t size);
+    static void * operator new(size_t size, Arena & arena);
+    static void operator delete(void * ptr);
+    static void operator delete[](void * ptr);
+    Awaiter operator co_await() const;
     explicit operator bool() const;
     operator int() const;
     operator const char *() const;
@@ -28,6 +28,6 @@ char storage[64];
 struct Token {
     int id;
 };
-operator co_await(Token token);
-operator new(size_t size, Arena & arena);
+Awaiter operator co_await(Token token);
+void * operator new(size_t size, Arena & arena);
 bool operator<(const Token & lhs, const Token & rhs);

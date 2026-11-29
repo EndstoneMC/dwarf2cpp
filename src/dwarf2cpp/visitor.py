@@ -441,8 +441,14 @@ class Visitor:
                 returns = self._resolve_type(ret.as_referenced_die())
 
             if name is not None:
-                # constructors, destructors and operators should have no return type
-                if name.startswith("operator "):
+                # constructors, destructors and conversion operators should have no return type
+                if name.startswith("operator ") and name.split("<", maxsplit=1)[0] not in {
+                    "operator new",
+                    "operator new[]",
+                    "operator delete",
+                    "operator delete[]",
+                    "operator co_await",
+                }:
                     returns = None
                 elif class_name := die.parent.short_name.split("<", maxsplit=1)[0] if die.parent.short_name else None:
                     function_name = name.split("<", maxsplit=1)[0]
